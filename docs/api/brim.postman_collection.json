@@ -1,0 +1,25 @@
+{
+  "info": {
+    "name": "Brim Control Plane (Phase 1)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8001" },
+    { "key": "token", "value": "" },
+    { "key": "tenantId", "value": "" },
+    { "key": "vaultKeyId", "value": "" },
+    { "key": "virtualKeyId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Dev Issue JWT",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/dev/token",
+        "body": { "mode": "raw", "raw": "{\"email\":\"cto@acme.io\",\"role\":\"ADMIN\",\"tenant_id\":\"{{tenantId}}\"}" }
+      }
+    },
+    {
+      "name": "2. Create Tenant",
+      "request": {
