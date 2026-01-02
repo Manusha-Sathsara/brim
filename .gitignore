@@ -1,0 +1,16 @@
+# Local-only files (NEVER commit to GitHub)
+INTERVIEW-PREP.local.md
+*.local.md
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+.next/
+dist/
+*.pem
+!infra/dev/*.example.pem
+*.egg-info/
