@@ -23,3 +23,15 @@
     {
       "name": "2. Create Tenant",
       "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/tenants",
+        "body": { "mode": "raw", "raw": "{\"slug\":\"acme-ai\",\"name\":\"Acme AI\",\"custody_mode\":\"ENVELOPE_VAULT\"}" }
+      }
+    },
+    {
+      "name": "3. Store Vault Key (Envelope Encrypted)",
