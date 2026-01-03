@@ -35,3 +35,16 @@
     },
     {
       "name": "3. Store Vault Key (Envelope Encrypted)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/vault/keys",
+        "body": { "mode": "raw", "raw": "{\"provider\":\"openai\",\"label\":\"prod-main\",\"api_key\":\"sk-demo-12345678\"}" }
+      }
+    },
+    {
+      "name": "4. Create Virtual Key",
