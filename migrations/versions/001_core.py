@@ -47,3 +47,20 @@ def upgrade() -> None:
             UNIQUE (oidc_issuer, oidc_subject)
         )
         """,
+        """
+        CREATE TABLE tenant_memberships (
+            tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role IN ('OWNER', 'ADMIN', 'FINOPS', 'DEVELOPER', 'AUDITOR')),
+            PRIMARY KEY (tenant_id, user_id)
+        )
+        """,
+        """
+        CREATE TABLE vault_keys (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            provider TEXT NOT NULL CHECK (provider IN ('openai', 'anthropic', 'gemini', 'groq', 'azure_openai', 'ollama', 'mock')),
+            label TEXT NOT NULL,
+            masked_preview TEXT NOT NULL,
+            kms_key_id TEXT NOT NULL DEFAULT 'local-rsa-v1',
+            wrapped_dek BYTEA NOT NULL,
