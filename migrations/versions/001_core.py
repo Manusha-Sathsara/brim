@@ -31,3 +31,19 @@ def upgrade() -> None:
         CREATE TABLE tenants (
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
             slug TEXT UNIQUE NOT NULL CHECK (slug ~ '^[a-z0-9-]{3,48}$'),
+            name TEXT NOT NULL,
+            custody_mode TEXT NOT NULL DEFAULT 'ENVELOPE_VAULT'
+                CHECK (custody_mode IN ('ZERO_CUSTODY', 'ENVELOPE_VAULT', 'BYOC_SELF_HOSTED')),
+            payload_retention_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """,
+        """
+        CREATE TABLE users (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            oidc_issuer TEXT NOT NULL,
+            oidc_subject TEXT NOT NULL,
+            email TEXT NOT NULL,
+            UNIQUE (oidc_issuer, oidc_subject)
+        )
+        """,
