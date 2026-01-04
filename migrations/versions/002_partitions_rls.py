@@ -145,3 +145,40 @@ def upgrade() -> None:
             WHERE id IN (
                 SELECT id FROM outbox_events
                 WHERE (status = 'PENDING' AND available_at <= NOW())
+                   OR (status = 'PROCESSING' AND locked_until <= NOW())
+                ORDER BY created_at
+                FOR UPDATE SKIP LOCKED
+                LIMIT p_limit
+            )
+            RETURNING *;
+        $$
+        """,
+        "REVOKE ALL ON FUNCTION resolve_virtual_key_by_hash(CHAR(64)), resolve_user_memberships(TEXT, TEXT), claim_outbox_batch(INT, INT) FROM PUBLIC",
+        "GRANT USAGE ON SCHEMA public TO brim_app",
+        "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO brim_app",
+        """
+        DO $$
+        DECLARE idx INT;
+        BEGIN
+            FOR idx IN 0..15 LOOP
+                EXECUTE format('REVOKE ALL ON semantic_cache_entries_p%s, rag_doc_chunks_p%s FROM brim_app', lpad(idx::text, 2, '0'), lpad(idx::text, 2, '0'));
+            END LOOP;
+        END $$
+        """,
+        "GRANT EXECUTE ON FUNCTION resolve_virtual_key_by_hash(CHAR(64)), resolve_user_memberships(TEXT, TEXT), claim_outbox_batch(INT, INT) TO brim_app",
+    ])
+
+    for stmt in statements:
+        op.execute(stmt)
+
+
+def downgrade() -> None:
+    for stmt in [
+        "DROP FUNCTION IF EXISTS claim_outbox_batch(INT, INT) CASCADE",
+        "DROP FUNCTION IF EXISTS resolve_user_memberships(TEXT, TEXT) CASCADE",
+        "DROP FUNCTION IF EXISTS resolve_virtual_key_by_hash(CHAR(64)) CASCADE",
+        "DROP FUNCTION IF EXISTS forbid_audit_mutation() CASCADE",
+        "DROP TABLE IF EXISTS rag_doc_chunks CASCADE",
+        "DROP TABLE IF EXISTS semantic_cache_entries CASCADE",
+    ]:
+        op.execute(stmt)
