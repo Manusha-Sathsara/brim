@@ -50,3 +50,59 @@ def get_current_principal(
     except Exception as exc:
         raise ProblemDetailError(401, "UNAUTHORIZED", "Invalid token", "Token verification failed.") from exc
 
+    if tenant_id is not None:
+        memberships = request.app.state.store.memberships
+        db_role = memberships.get((str(tenant_id), str(user_id)))
+        if db_role is None:
+            raise ProblemDetailError(403, "FORBIDDEN", "No tenant membership", "User is not a member of this tenant.")
+        claim_role = db_role
+
+    return Principal(user_id=user_id, tenant_id=tenant_id, role=claim_role, email=claims.get("email", ""))
+
+
+def require_role(*allowed_roles: str) -> Callable[[Principal], Principal]:
+    def _dep(principal: Principal = Depends(get_current_principal)) -> Principal:
+        if principal.role not in allowed_roles:
+            raise ProblemDetailError(403, "FORBIDDEN", "Insufficient permissions", f"Role {principal.role} disallowed.")
+        return principal
+
+    return _dep
+
+
+def require_tenant_role(*allowed_roles: str) -> Callable[[Principal], Principal]:
+    def _dep(principal: Principal = Depends(require_role(*allowed_roles))) -> Principal:
+        if principal.tenant_id is None:
+            raise ProblemDetailError(400, "TENANT_REQUIRED", "Missing tenant", "Token must be scoped to a tenant.")
+        return principal
+
+    return _dep
+
+
+class DevTokenRequest(BaseModel):
+    email: str
+    role: str = "ADMIN"
+    tenant_id: str | None = None
+
+
+def build_dev_auth_router(priv_pem: bytes) -> APIRouter:
+    router = APIRouter(tags=["dev-auth"])
+
+    @router.post("/dev/token")
+    async def issue_dev_token(body: DevTokenRequest) -> dict[str, str]:
+        if body.role not in ROLES:
+            raise ProblemDetailError(422, "INVALID_ROLE", "Unknown role", f"Role must be one of {sorted(ROLES)}.")
+        now = datetime.now(timezone.utc)
+        sub = str(uuid.uuid5(uuid.NAMESPACE_DNS, body.email))
+        payload = {
+            "iss": "brim-local",
+            "aud": "brim-api",
+            "sub": sub,
+            "email": body.email,
+            "role": body.role,
+            "tenant_id": body.tenant_id,
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(hours=8)).timestamp()),
+        }
+        return {"access_token": jwt.encode(payload, priv_pem, algorithm="RS256"), "token_type": "Bearer"}
+
+    return router
