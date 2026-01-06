@@ -33,3 +33,20 @@ def generate_dev_jwks() -> tuple[bytes, bytes]:
     return priv_pem, pub_pem
 
 
+def get_current_principal(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> Principal:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise ProblemDetailError(401, "UNAUTHORIZED", "Missing token", "Bearer token required.")
+    token = authorization[7:].strip()
+    pub_pem: bytes = request.app.state.jwt_pub_pem
+    issuer: str = request.app.state.jwt_issuer
+    try:
+        claims = jwt.decode(token, pub_pem, algorithms=["RS256"], audience="brim-api", issuer=issuer)
+        user_id = uuid.UUID(claims["sub"])
+        tenant_id = uuid.UUID(claims["tenant_id"]) if claims.get("tenant_id") else None
+        claim_role = claims["role"]
+    except Exception as exc:
+        raise ProblemDetailError(401, "UNAUTHORIZED", "Invalid token", "Token verification failed.") from exc
+
