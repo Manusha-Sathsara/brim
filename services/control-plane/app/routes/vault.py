@@ -38,3 +38,68 @@ class StoreVaultKeyRequest(BaseModel):
     custom_base_url: str | None = None
 
 
+class CreateVirtualKeyRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    daily_cap_microcents: int = Field(ge=0)
+    monthly_cap_microcents: int = Field(ge=0)
+    rpm_limit: int = Field(default=600, ge=1)
+    tpm_limit: int = Field(default=250_000, ge=100)
+    loop_max_repeats: int = Field(default=6, ge=2)
+    loop_window_seconds: int = Field(default=20, ge=5)
+    semantic_cache_enabled: bool = True
+    cache_ttl_seconds: int = Field(default=86400, ge=60)
+    fail_open_recommended: bool = True
+    routing_policy: RoutingPolicy
+
+
+@router.post("/vault/keys", status_code=201)
+async def store_vault_key(
+    body: StoreVaultKeyRequest,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
+) -> dict[str, Any]:
+    store = request.app.state.store
+    tid = str(principal.tenant_id)
+    tenant = store.tenants.get(tid)
+    if not tenant or tenant["custody_mode"] != "ENVELOPE_VAULT":
+        raise ProblemDetailError(
+            403,
+            "CUSTODY_MODE_FORBIDDEN",
+            "Vault disabled",
+            "Vault storage requires ENVELOPE_VAULT custody mode.",
+        )
+
+    req_hash = hash_payload({**body.model_dump(exclude={"api_key"}), "api_key_sha256": hashlib.sha256(body.api_key.encode()).hexdigest()})
+    cached = check_idempotency(store, tid, "store_vault_key", idempotency_key, req_hash)
+    if cached is not None:
+        return cached
+
+    if not request.app.state.kek_pub_pem:
+        raise ProblemDetailError(503, "KEK_UNCONFIGURED", "Vault unavailable", "KEK public key not configured.")
+
+    safe_url = None
+    if body.custom_base_url:
+        safe_url = await validate_custom_base_url(body.custom_base_url, allow_local=request.app.state.app_env == "local")
+
+    key_id = uuid.uuid4()
+    wrapped = encrypt_upstream_key(
+        kek_pub_pem=request.app.state.kek_pub_pem,
+        tenant_id=principal.tenant_id,  # type: ignore[arg-type]
+        key_id=key_id,
+        version=1,
+        plaintext=body.api_key,
+    )
+    record = {
+        "id": str(key_id),
+        "tenant_id": tid,
+        "provider": body.provider,
+        "label": body.label,
+        "masked_preview": wrapped.masked_preview,
+        "kms_key_id": "local-rsa-v1",
+        "wrapped_dek": wrapped.wrapped_dek,
+        "ciphertext": wrapped.ciphertext,
+        "nonce": wrapped.nonce,
+        "key_version": wrapped.key_version,
+        "custom_base_url": safe_url,
+        "is_active": True,
