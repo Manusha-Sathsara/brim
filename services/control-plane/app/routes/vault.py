@@ -103,3 +103,29 @@ async def store_vault_key(
         "key_version": wrapped.key_version,
         "custom_base_url": safe_url,
         "is_active": True,
+    }
+    store.vault_keys[str(key_id)] = record
+    resp = {
+        "id": record["id"],
+        "provider": record["provider"],
+        "label": record["label"],
+        "masked_preview": record["masked_preview"],
+        "is_active": True,
+    }
+    save_idempotency(store, tid, "store_vault_key", idempotency_key, req_hash, 201, resp)
+    return resp
+
+
+@router.get("/vault/keys")
+async def list_vault_keys(
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "AUDITOR")),
+) -> list[dict[str, Any]]:
+    tid = str(principal.tenant_id)
+    return [
+        {"id": k["id"], "provider": k["provider"], "label": k["label"], "masked_preview": k["masked_preview"], "is_active": k["is_active"]}
+        for k in request.app.state.store.vault_keys.values()
+        if k["tenant_id"] == tid and k["is_active"]
+    ]
+
+
