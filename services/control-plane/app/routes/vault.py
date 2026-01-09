@@ -129,3 +129,29 @@ async def list_vault_keys(
     ]
 
 
+@router.delete("/vault/keys/{key_id}", status_code=204)
+async def delete_vault_key(
+    key_id: str,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
+) -> None:
+    rec = request.app.state.store.vault_keys.get(key_id)
+    if not rec or rec["tenant_id"] != str(principal.tenant_id):
+        raise ProblemDetailError(404, "NOT_FOUND", "Key not found", "Vault key missing.")
+    rec["is_active"] = False
+
+
+@router.post("/virtual-keys", status_code=201)
+async def create_virtual_key(
+    body: CreateVirtualKeyRequest,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
+) -> dict[str, Any]:
+    store = request.app.state.store
+    tid = str(principal.tenant_id)
+    req_hash = hash_payload(body.model_dump(mode="json"))
+    cached = check_idempotency(store, tid, "create_virtual_key", idempotency_key, req_hash)
+    if cached is not None:
+        return cached
+
