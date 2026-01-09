@@ -155,3 +155,44 @@ async def create_virtual_key(
     if cached is not None:
         return cached
 
+    raw_vk = f"brm_vk_{secrets.token_urlsafe(24)}"
+    vk_sha = hashlib.sha256(raw_vk.encode()).hexdigest()
+    vk_id = str(uuid.uuid4())
+    record = {
+        "id": vk_id,
+        "tenant_id": tid,
+        "name": body.name,
+        "key_prefix": raw_vk[:12],
+        "key_sha256": vk_sha,
+        "daily_cap_microcents": body.daily_cap_microcents,
+        "monthly_cap_microcents": body.monthly_cap_microcents,
+        "rpm_limit": body.rpm_limit,
+        "tpm_limit": body.tpm_limit,
+        "loop_max_repeats": body.loop_max_repeats,
+        "loop_window_seconds": body.loop_window_seconds,
+        "semantic_cache_enabled": body.semantic_cache_enabled,
+        "cache_ttl_seconds": body.cache_ttl_seconds,
+        "fail_open_recommended": body.fail_open_recommended,
+        "routing_policy": body.routing_policy.model_dump(mode="json"),
+        "is_revoked": False,
+    }
+    store.virtual_keys[vk_id] = record
+    # Store masked replay response in idempotency table so raw virtual_key isn't cached long-term.
+    save_idempotency(store, tid, "create_virtual_key", idempotency_key, req_hash, 201, {"id": vk_id, "name": body.name, "key_prefix": record["key_prefix"]})
+    return {"id": vk_id, "name": body.name, "virtual_key": raw_vk, "key_prefix": record["key_prefix"]}
+
+
+@router.post("/virtual-keys/{vk_id}/revoke")
+async def revoke_virtual_key(
+    vk_id: str,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS")),
+) -> dict[str, Any]:
+    rec = request.app.state.store.virtual_keys.get(vk_id)
+    if not rec or rec["tenant_id"] != str(principal.tenant_id):
+        raise ProblemDetailError(404, "NOT_FOUND", "Virtual key not found", "Virtual key missing.")
+    rec["is_revoked"] = True
+    if request.app.state.redis is not None:
+        # Permanent revocation: no TTL so revoked keys never resurrect.
+        await request.app.state.redis.set(f"brm:revoked:{rec['key_sha256']}", "1")
+    return {"id": vk_id, "is_revoked": True}
