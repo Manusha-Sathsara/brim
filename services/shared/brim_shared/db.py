@@ -71,3 +71,19 @@ async def append_audit_log(
     )
     entry_hash = hashlib.sha256(canonical.encode()).hexdigest()
 
+    await session.execute(
+        text(
+            "INSERT INTO audit_logs (tenant_id, tenant_seq, actor_id, action, payload, prev_hash, entry_hash) "
+            "VALUES (:tid, :seq, :aid, :act, CAST(:pay AS jsonb), :prev, :hash)"
+        ),
+        {
+            "tid": str(tenant_id),
+            "seq": next_seq,
+            "aid": str(actor_id) if actor_id else None,
+            "act": action,
+            "pay": json.dumps(payload, sort_keys=True),
+            "prev": prev_hash,
+            "hash": entry_hash,
+        },
+    )
+    return next_seq, entry_hash
