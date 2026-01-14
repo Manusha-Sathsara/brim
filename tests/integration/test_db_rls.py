@@ -59,3 +59,17 @@ async def test_force_rls_fail_closed_partitions_and_audit_chain() -> None:
             assert seq1 == 1
             assert len(h1) == 64
 
+        async with tenant_scoped_session(app_sm, t2) as s2:
+            rows_t2 = (await s2.execute(text("SELECT * FROM audit_logs"))).all()
+            assert rows_t2 == []
+            seq_t2, _ = await append_audit_log(s2, t2, None, "KEY_CREATED", {"label": "groq"})
+            assert seq_t2 == 1
+
+        # Immutability trigger blocks UPDATE even from admin role
+        with pytest.raises(Exception, match="append-only"):
+            async with admin_sm() as s:
+                async with s.begin():
+                    await s.execute(text("UPDATE audit_logs SET action = 'TAMPERED'"))
+    finally:
+        await admin_engine.dispose()
+        await app_engine.dispose()
