@@ -48,3 +48,14 @@ async def test_force_rls_fail_closed_partitions_and_audit_chain() -> None:
                     {"id1": str(t1), "s1": f"org1-{t1.hex[:6]}", "id2": str(t2), "s2": f"org2-{t2.hex[:6]}"},
                 )
 
+        # Fail-closed check: querying without app.current_tenant returns 0 rows
+        async with app_sm() as s:
+            rows = (await s.execute(text("SELECT * FROM audit_logs"))).all()
+            assert rows == []
+
+        # Tenant isolation + per-tenant hash chain
+        async with tenant_scoped_session(app_sm, t1) as s1:
+            seq1, h1 = await append_audit_log(s1, t1, None, "KEY_CREATED", {"label": "openai"})
+            assert seq1 == 1
+            assert len(h1) == 64
+
