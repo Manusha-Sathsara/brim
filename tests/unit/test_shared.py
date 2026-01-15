@@ -57,3 +57,27 @@ def test_fastapi_problem_detail_and_telemetry_middleware() -> None:
     app = FastAPI()
     setup_telemetry(app, "test-svc")
     register_exception_handlers(app)
+
+    class Body(BaseModel):
+        count: int
+
+    @app.post("/check")
+    async def check(body: Body) -> dict[str, int]:
+        if body.count < 0:
+            raise ProblemDetailError(400, "NEGATIVE_COUNT", "Bad count", "Must be >= 0")
+        return {"count": body.count}
+
+    client = TestClient(app)
+    r1 = client.post("/check", json={"count": -1}, headers={"X-Request-Id": "req-abc"})
+    assert r1.status_code == 400
+    assert r1.headers["X-Request-Id"] == "req-abc"
+    assert r1.json()["code"] == "NEGATIVE_COUNT"
+
+    r2 = client.post("/check", json={"count": "bad"})
+    assert r2.status_code == 422
+    assert r2.json()["code"] == "VALIDATION_FAILED"
+
+    metrics_resp = client.get("/metrics")
+    assert metrics_resp.status_code == 200
+    assert "brim_http_requests_total" in metrics_resp.text
+
