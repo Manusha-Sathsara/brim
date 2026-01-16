@@ -120,3 +120,44 @@ async def test_control_plane_rbac_custody_idempotency_and_revocation() -> None:
     ).json()["access_token"]
 
     # Non-member forged JWT role rejected -> 403
+    stranger_tok = client.post(
+        "/dev/token", json={"email": "stranger@evil.io", "role": "OWNER", "tenant_id": tenant_id}
+    ).json()["access_token"]
+    assert client.get("/api/v1/vault/keys", headers={"Authorization": f"Bearer {stranger_tok}"}).status_code == 403
+
+    # AUDITOR forbidden from storing vault keys -> 403
+    assert client.post(
+        "/api/v1/vault/keys",
+        json={"provider": "openai", "label": "prod", "api_key": "sk-proj-secret-9999"},
+        headers={"Authorization": f"Bearer {auditor_t_tok}", "Idempotency-Key": str(uuid.uuid4())},
+    ).status_code == 403
+
+    # Store vault key + test Idempotency-Key conflict (409)
+    vk_idem = str(uuid.uuid4())
+    vk_resp = client.post(
+        "/api/v1/vault/keys",
+        json={"provider": "openai", "label": "prod", "api_key": "sk-proj-secret-9999"},
+        headers={"Authorization": f"Bearer {admin_t_tok}", "Idempotency-Key": vk_idem},
+    )
+    assert vk_resp.status_code == 201
+    vault_key_id = vk_resp.json()["id"]
+    assert "sk-proj-secret-9999" not in vk_resp.text
+    assert client.post(
+        "/api/v1/vault/keys",
+        json={"provider": "openai", "label": "prod-modified", "api_key": "sk-proj-secret-9999"},
+        headers={"Authorization": f"Bearer {admin_t_tok}", "Idempotency-Key": vk_idem},
+    ).status_code == 409
+
+    # Cross-tenant DELETE returns 404
+    assert client.delete(
+        f"/api/v1/vault/keys/{vault_key_id}",
+        headers={"Authorization": f"Bearer {zc_tok}"},
+    ).status_code == 404
+
+    # Create virtual key + test Idempotency-Key conflict (409) + permanent Redis revoke
+    virt_idem = str(uuid.uuid4())
+    virt_payload = {
+        "name": "support-bot",
+        "daily_cap_microcents": 500_000_000,
+        "monthly_cap_microcents": 5_000_000_000,
+        "routing_policy": {"mode": "balanced", "primary": {"vault_key_id": vault_key_id, "model": "gpt-4o-mini"}},
