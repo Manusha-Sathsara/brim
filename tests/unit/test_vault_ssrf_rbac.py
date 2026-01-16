@@ -161,3 +161,29 @@ async def test_control_plane_rbac_custody_idempotency_and_revocation() -> None:
         "daily_cap_microcents": 500_000_000,
         "monthly_cap_microcents": 5_000_000_000,
         "routing_policy": {"mode": "balanced", "primary": {"vault_key_id": vault_key_id, "model": "gpt-4o-mini"}},
+    }
+    virt_resp = client.post(
+        "/api/v1/virtual-keys",
+        json=virt_payload,
+        headers={"Authorization": f"Bearer {admin_t_tok}", "Idempotency-Key": virt_idem},
+    )
+    assert virt_resp.status_code == 201
+    raw_vk = virt_resp.json()["virtual_key"]
+    virt_id = virt_resp.json()["id"]
+    assert raw_vk.startswith("brm_vk_")
+
+    virt_payload_diff = {**virt_payload, "name": "other-bot"}
+    assert client.post(
+        "/api/v1/virtual-keys",
+        json=virt_payload_diff,
+        headers={"Authorization": f"Bearer {admin_t_tok}", "Idempotency-Key": virt_idem},
+    ).status_code == 409
+
+    rev = client.post(
+        f"/api/v1/virtual-keys/{virt_id}/revoke",
+        headers={"Authorization": f"Bearer {admin_t_tok}"},
+    )
+    assert rev.status_code == 200
+    vk_sha = hashlib.sha256(raw_vk.encode()).hexdigest()
+    assert await redis.get(f"brm:revoked:{vk_sha}") == "1"
+    assert await redis.ttl(f"brm:revoked:{vk_sha}") == -1
