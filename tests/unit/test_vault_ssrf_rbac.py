@@ -47,3 +47,76 @@ def test_envelope_encryption_and_aad_tenant_swap_fails() -> None:
 @pytest.mark.asyncio
 async def test_ssrf_blocks_cgnat_imds_userinfo_backslash_and_nxdomain() -> None:
     for bad in [
+        "http://169.254.169.254/latest/meta-data",
+        "https://100.100.100.200/latest",
+        "https://10.0.0.1/v1",
+        "https://127.0.0.1:8080/v1",
+        "https://user:pass@8.8.8.8/v1",
+        "https://169.254.169.254\\@8.8.8.8/v1",
+        "http://8.8.8.8/v1",
+        "https://nonexistent.invalid.brim.test/v1",
+    ]:
+        with pytest.raises(ProblemDetailError) as exc:
+            await validate_custom_base_url(bad, allow_local=False)
+        assert exc.value.code == "SSRF_FORBIDDEN"
+
+    assert await validate_custom_base_url("https://8.8.8.8/v1", allow_local=False) == "https://8.8.8.8/v1"
+
+
+def test_prod_mode_disables_dev_token() -> None:
+    prod_app = create_app()  # defaults to production + dev_auth_enabled=False
+    prod_client = TestClient(prod_app)
+    assert prod_client.post("/dev/token", json={"email": "x@y.com", "role": "OWNER"}).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_control_plane_rbac_custody_idempotency_and_revocation() -> None:
+    pub_pem, _ = _gen_rsa_pair()
+    redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    app = create_app(app_env="local", dev_auth_enabled=True, kek_pub_pem=pub_pem, redis_client=redis)
+    client = TestClient(app)
+
+    admin_tok = client.post("/dev/token", json={"email": "cto@acme.io", "role": "ADMIN"}).json()["access_token"]
+
+    # Create ENVELOPE_VAULT tenant + duplicate slug -> 409
+    t_idem = str(uuid.uuid4())
+    t_resp = client.post(
+        "/api/v1/tenants",
+        json={"slug": "acme-ai", "name": "Acme AI", "custody_mode": "ENVELOPE_VAULT"},
+        headers={"Authorization": f"Bearer {admin_tok}", "Idempotency-Key": t_idem},
+    )
+    assert t_resp.status_code == 201
+    tenant_id = t_resp.json()["id"]
+    assert client.post(
+        "/api/v1/tenants",
+        json={"slug": "acme-ai", "name": "Acme Copy", "custody_mode": "ENVELOPE_VAULT"},
+        headers={"Authorization": f"Bearer {admin_tok}", "Idempotency-Key": str(uuid.uuid4())},
+    ).status_code == 409
+
+    # Create ZERO_CUSTODY tenant -> Vault key storage MUST be rejected (403)
+    zc_tenant = client.post(
+        "/api/v1/tenants",
+        json={"slug": "zero-co", "name": "Zero Co", "custody_mode": "ZERO_CUSTODY"},
+        headers={"Authorization": f"Bearer {admin_tok}", "Idempotency-Key": str(uuid.uuid4())},
+    ).json()["id"]
+    zc_tok = client.post("/dev/token", json={"email": "cto@acme.io", "role": "OWNER", "tenant_id": zc_tenant}).json()["access_token"]
+    assert client.post(
+        "/api/v1/vault/keys",
+        json={"provider": "openai", "label": "nope", "api_key": "sk-proj-nope-123456"},
+        headers={"Authorization": f"Bearer {zc_tok}", "Idempotency-Key": str(uuid.uuid4())},
+    ).status_code == 403
+
+    # Add AUDITOR member cleanly and obtain tenant-scoped tokens
+    admin_t_tok = client.post(
+        "/dev/token", json={"email": "cto@acme.io", "role": "ADMIN", "tenant_id": tenant_id}
+    ).json()["access_token"]
+    assert client.post(
+        "/api/v1/tenants/members",
+        json={"email": "aud@acme.io", "role": "AUDITOR"},
+        headers={"Authorization": f"Bearer {admin_t_tok}"},
+    ).status_code == 201
+    auditor_t_tok = client.post(
+        "/dev/token", json={"email": "aud@acme.io", "role": "AUDITOR", "tenant_id": tenant_id}
+    ).json()["access_token"]
+
+    # Non-member forged JWT role rejected -> 403
