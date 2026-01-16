@@ -1,0 +1,63 @@
+{
+  "info": {
+    "name": "Brim Control Plane (Phase 1)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8001" },
+    { "key": "token", "value": "" },
+    { "key": "tenantId", "value": "" },
+    { "key": "vaultKeyId", "value": "" },
+    { "key": "virtualKeyId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Dev Issue JWT",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/dev/token",
+        "body": { "mode": "raw", "raw": "{\"email\":\"cto@acme.io\",\"role\":\"ADMIN\",\"tenant_id\":\"{{tenantId}}\"}" }
+      }
+    },
+    {
+      "name": "2. Create Tenant",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/tenants",
+        "body": { "mode": "raw", "raw": "{\"slug\":\"acme-ai\",\"name\":\"Acme AI\",\"custody_mode\":\"ENVELOPE_VAULT\"}" }
+      }
+    },
+    {
+      "name": "3. Store Vault Key (Envelope Encrypted)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/vault/keys",
+        "body": { "mode": "raw", "raw": "{\"provider\":\"openai\",\"label\":\"prod-main\",\"api_key\":\"sk-demo-12345678\"}" }
+      }
+    },
+    {
+      "name": "4. Create Virtual Key",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/virtual-keys",
+        "body": { "mode": "raw", "raw": "{\"name\":\"support-bot\",\"daily_cap_microcents\":500000000,\"monthly_cap_microcents\":5000000000,\"routing_policy\":{\"mode\":\"balanced\",\"primary\":{\"vault_key_id\":\"{{vaultKeyId}}\",\"model\":\"gpt-4o-mini\"}}}" }
+      }
+    }
+  ]
+}

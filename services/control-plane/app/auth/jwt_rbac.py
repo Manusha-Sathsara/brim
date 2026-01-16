@@ -1,0 +1,108 @@
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+import uuid
+from typing import Callable
+
+import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import APIRouter, Depends, Header, Request
+from pydantic import BaseModel
+
+from brim_shared.errors import ProblemDetailError
+
+ROLES = {"OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR"}
+
+
+@dataclass(frozen=True)
+class Principal:
+    user_id: uuid.UUID
+    tenant_id: uuid.UUID | None
+    role: str
+    email: str
+
+
+def generate_dev_jwks() -> tuple[bytes, bytes]:
+    priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    priv_pem = priv.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    pub_pem = priv.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return priv_pem, pub_pem
+
+
+def get_current_principal(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> Principal:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise ProblemDetailError(401, "UNAUTHORIZED", "Missing token", "Bearer token required.")
+    token = authorization[7:].strip()
+    pub_pem: bytes = request.app.state.jwt_pub_pem
+    issuer: str = request.app.state.jwt_issuer
+    try:
+        claims = jwt.decode(token, pub_pem, algorithms=["RS256"], audience="brim-api", issuer=issuer)
+        user_id = uuid.UUID(claims["sub"])
+        tenant_id = uuid.UUID(claims["tenant_id"]) if claims.get("tenant_id") else None
+        claim_role = claims["role"]
+    except Exception as exc:
+        raise ProblemDetailError(401, "UNAUTHORIZED", "Invalid token", "Token verification failed.") from exc
+
+    if tenant_id is not None:
+        memberships = request.app.state.store.memberships
+        db_role = memberships.get((str(tenant_id), str(user_id)))
+        if db_role is None:
+            raise ProblemDetailError(403, "FORBIDDEN", "No tenant membership", "User is not a member of this tenant.")
+        claim_role = db_role
+
+    return Principal(user_id=user_id, tenant_id=tenant_id, role=claim_role, email=claims.get("email", ""))
+
+
+def require_role(*allowed_roles: str) -> Callable[[Principal], Principal]:
+    def _dep(principal: Principal = Depends(get_current_principal)) -> Principal:
+        if principal.role not in allowed_roles:
+            raise ProblemDetailError(403, "FORBIDDEN", "Insufficient permissions", f"Role {principal.role} disallowed.")
+        return principal
+
+    return _dep
+
+
+def require_tenant_role(*allowed_roles: str) -> Callable[[Principal], Principal]:
+    def _dep(principal: Principal = Depends(require_role(*allowed_roles))) -> Principal:
+        if principal.tenant_id is None:
+            raise ProblemDetailError(400, "TENANT_REQUIRED", "Missing tenant", "Token must be scoped to a tenant.")
+        return principal
+
+    return _dep
+
+
+class DevTokenRequest(BaseModel):
+    email: str
+    role: str = "ADMIN"
+    tenant_id: str | None = None
+
+
+def build_dev_auth_router(priv_pem: bytes) -> APIRouter:
+    router = APIRouter(tags=["dev-auth"])
+
+    @router.post("/dev/token")
+    async def issue_dev_token(body: DevTokenRequest) -> dict[str, str]:
+        if body.role not in ROLES:
+            raise ProblemDetailError(422, "INVALID_ROLE", "Unknown role", f"Role must be one of {sorted(ROLES)}.")
+        now = datetime.now(timezone.utc)
+        sub = str(uuid.uuid5(uuid.NAMESPACE_DNS, body.email))
+        payload = {
+            "iss": "brim-local",
+            "aud": "brim-api",
+            "sub": sub,
+            "email": body.email,
+            "role": body.role,
+            "tenant_id": body.tenant_id,
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(hours=8)).timestamp()),
+        }
+        return {"access_token": jwt.encode(payload, priv_pem, algorithm="RS256"), "token_type": "Bearer"}
+
+    return router
