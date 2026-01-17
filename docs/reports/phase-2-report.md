@@ -27,3 +27,15 @@
 3. **UTC Midnight Window Drift & Missing TTLs:** Pinned `day_key`/`mon_key` on `BudgetDecision` and ensured `_RECONCILE_LUA` sets `EXPIRE` when `TTL == -1`.
 4. **Revoked `ZERO_CUSTODY` Bypass & `/v1/embeddings` Metering:** Added `is_revoked` check on `X-Upstream-Authorization`, `X-Brim-Policy-Key` support, upstream error budget release (`actual=0`), `InvalidTag` `403` guard, and full `/v1/embeddings` PII + budget + usage logging.
 
+## 5. Test & Verification Results
+| Suite | Command | Result | Scope / Caveats |
+| :--- | :--- | :--- | :--- |
+| Full Suite (Phase 1 + 2) | `d:\dev\brim\.venv\Scripts\pytest.exe d:\dev\brim\tests -v` | **18 passed, 0 failed, 0 skipped** (3.29s) | Tested against live `pgvector:pg16` + `valkey:8` containers and `mock-llm` ASGI transport |
+
+## 6. Improvements & Obstacles
+- **Obstacle:** Read-only `research` subagents cannot connect to host localhost TCP ports (`5433`, `6379`) inside the sandbox, so container integration suites must be verified directly with `BypassSandbox: true` by the coordinator.
+- **Improvement for Phase 3:** Wire `PostgresPoolStore` alongside `ProxyStore` so `resolve_virtual_key_by_hash` and partitioned `semantic_cache_entries` run end-to-end against Postgres in `tests/integration/test_semantic_cache_isolation.py`.
+
+## 7. What's Ahead (Phase 3 Readiness)
+- **Entry Criteria Met:** Yes — `proxy-gateway` enforces loop detection, PII scrubbing, atomic dual-cap budgets, and SSE streaming with 18/18 passing tests.
+- **Next Phase:** [phase-3-semantic-cache-and-routing.md](../superpowers/plans/phase-3-semantic-cache-and-routing.md) (Tier-1 exact + Tier-2 ONNX `bge-small-en-v1.5` partitioned `pgvector` semantic cache, synthetic SSE cache replay, complexity router, and per-provider circuit breakers).
