@@ -41,3 +41,31 @@ def create_mock_llm_app() -> FastAPI:
         prompt_tokens = max(4, len(user_text) // 4 + 4)
         completion_tokens = max(4, len(reply) // 4 + 2)
 
+        if payload.get("stream"):
+            include_usage = (payload.get("stream_options") or {}).get("include_usage", False)
+
+            async def _sse():
+                words = reply.split(" ")
+                for i, w in enumerate(words):
+                    token = w if i == 0 else f" {w}"
+                    chunk = {
+                        "id": "chatcmpl-mock",
+                        "object": "chat.completion.chunk",
+                        "model": model,
+                        "choices": [{"index": 0, "delta": {"content": token}, "finish_reason": None}],
+                    }
+                    yield f"data: {json.dumps(chunk)}\n\n"
+                end_chunk: dict[str, Any] = {
+                    "id": "chatcmpl-mock",
+                    "object": "chat.completion.chunk",
+                    "model": model,
+                    "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                }
+                if include_usage:
+                    end_chunk["usage"] = {
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": prompt_tokens + completion_tokens,
+                    }
+                yield f"data: {json.dumps(end_chunk)}\n\n"
+                yield "data: [DONE]\n\n"
