@@ -84,3 +84,21 @@ def create_mock_llm_app() -> FastAPI:
             },
         }
 
+    @app.post("/v1/embeddings")
+    async def embeddings(request: Request, authorization: str | None = Header(default=None)) -> Any:
+        app.state.last_seen_auth = authorization or ""
+        payload = await request.json()
+        app.state.last_payload = payload
+        if app.state.fault_status is not None:
+            return JSONResponse(status_code=app.state.fault_status, content={"error": {"message": "Injected fault"}})
+        return {
+            "object": "list",
+            "data": [{"object": "embedding", "index": 0, "embedding": [0.1] * 8}],
+            "model": payload.get("model", "text-embedding-3-small"),
+            "usage": {"prompt_tokens": 5, "total_tokens": 5},
+        }
+
+    return app
+
+
+app = create_mock_llm_app()
