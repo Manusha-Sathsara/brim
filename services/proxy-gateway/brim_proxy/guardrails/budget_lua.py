@@ -66,3 +66,17 @@ class BudgetManager:
     """Single-roundtrip Redis Lua dual-cap budget manager with cold-start Postgres hydration."""
 
     def __init__(
+        self,
+        redis_client: aioredis.Redis,
+        hydrate_fn: Callable[[uuid.UUID], Awaitable[tuple[int, int]]] | None = None,
+    ) -> None:
+        self._r = redis_client
+        self._hydrate_fn = hydrate_fn
+        self._reserve_script = redis_client.register_script(_RESERVE_LUA)
+        self._reconcile_script = redis_client.register_script(_RECONCILE_LUA)
+
+    @staticmethod
+    def _window_keys(vk_id: uuid.UUID) -> tuple[str, str]:
+        now = datetime.now(timezone.utc)
+        return f"brm:spend:day:{vk_id}:{now:%Y%m%d}", f"brm:spend:mon:{vk_id}:{now:%Y%m}"
+
