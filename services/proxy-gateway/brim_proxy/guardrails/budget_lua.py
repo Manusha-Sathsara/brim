@@ -33,3 +33,19 @@ local rem = math.min(daily_cap - new_day, monthly_cap - new_mon)
 return {1, math.max(0, rem)}
 """
 
+_RECONCILE_LUA = """
+local delta = tonumber(ARGV[1])
+local new_day = redis.call('INCRBY', KEYS[1], delta)
+if new_day < 0 then
+    redis.call('SET', KEYS[1], 0, 'EX', 172800)
+    new_day = 0
+elseif redis.call('TTL', KEYS[1]) == -1 then
+    redis.call('EXPIRE', KEYS[1], 172800)
+end
+local new_mon = redis.call('INCRBY', KEYS[2], delta)
+if new_mon < 0 then
+    redis.call('SET', KEYS[2], 0, 'EX', 3024000)
+    new_mon = 0
+elseif redis.call('TTL', KEYS[2]) == -1 then
+    redis.call('EXPIRE', KEYS[2], 3024000)
+end
