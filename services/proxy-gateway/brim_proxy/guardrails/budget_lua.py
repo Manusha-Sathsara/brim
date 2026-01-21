@@ -80,3 +80,45 @@ class BudgetManager:
         now = datetime.now(timezone.utc)
         return f"brm:spend:day:{vk_id}:{now:%Y%m%d}", f"brm:spend:mon:{vk_id}:{now:%Y%m}"
 
+    async def _hydrate(self, vk_id: uuid.UUID, day_key: str, mon_key: str) -> None:
+        lock_key = f"brm:hydrate:{vk_id}"
+        acquired = await self._r.set(lock_key, "1", nx=True, ex=5)
+        if not acquired:
+            await asyncio.sleep(0.05)
+            return
+        try:
+            day_spend, mon_spend = await self._hydrate_fn(vk_id) if self._hydrate_fn else (0, 0)
+            pipe = self._r.pipeline()
+            pipe.set(day_key, day_spend, ex=172800, nx=True)
+            pipe.set(mon_key, mon_spend, ex=3024000, nx=True)
+            await pipe.execute()
+        finally:
+            await self._r.delete(lock_key)
+
+    async def reserve(
+        self,
+        vk_id: uuid.UUID,
+        vk_hash: str,
+        est_microcents: int,
+        daily_cap: int,
+        monthly_cap: int,
+    ) -> BudgetDecision:
+        if est_microcents < 0:
+            return BudgetDecision(False, 0, "INVALID_ESTIMATE")
+        rev_key = f"brm:revoked:{vk_hash}"
+        day_key, mon_key = self._window_keys(vk_id)
+        for attempt in range(10):
+            code, rem = await self._reserve_script(
+                keys=[rev_key, day_key, mon_key],
+                args=[est_microcents, daily_cap, monthly_cap],
+            )
+            if code == -1:
+                return BudgetDecision(False, 0, "KEY_REVOKED", day_key, mon_key)
+            if code == -2:
+                await self._hydrate(vk_id, day_key, mon_key)
+                if attempt > 0:
+                    await asyncio.sleep(min(0.1 * attempt, 0.3))
+                continue
+            if code == 0:
+                return BudgetDecision(False, int(rem), "BUDGET_EXCEEDED", day_key, mon_key)
+            return BudgetDecision(True, int(rem), "OK", day_key, mon_key)
