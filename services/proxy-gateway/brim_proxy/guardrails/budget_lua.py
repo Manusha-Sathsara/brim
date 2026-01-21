@@ -49,3 +49,20 @@ if new_mon < 0 then
 elseif redis.call('TTL', KEYS[2]) == -1 then
     redis.call('EXPIRE', KEYS[2], 3024000)
 end
+return {new_day, new_mon}
+"""
+
+
+@dataclass(frozen=True)
+class BudgetDecision:
+    allowed: bool
+    remaining_microcents: int
+    reason: str = "OK"
+    day_key: str = ""
+    mon_key: str = ""
+
+
+class BudgetManager:
+    """Single-roundtrip Redis Lua dual-cap budget manager with cold-start Postgres hydration."""
+
+    def __init__(
