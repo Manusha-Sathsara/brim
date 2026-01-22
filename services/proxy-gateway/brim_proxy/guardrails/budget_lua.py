@@ -122,3 +122,17 @@ class BudgetManager:
             if code == 0:
                 return BudgetDecision(False, int(rem), "BUDGET_EXCEEDED", day_key, mon_key)
             return BudgetDecision(True, int(rem), "OK", day_key, mon_key)
+        return BudgetDecision(False, 0, "HYDRATION_TIMEOUT", day_key, mon_key)
+
+    async def reconcile(
+        self,
+        vk_id: uuid.UUID,
+        reserved: int,
+        actual: int,
+        day_key: str | None = None,
+        mon_key: str | None = None,
+    ) -> tuple[int, int]:
+        delta = actual - reserved
+        dk, mk = (day_key, mon_key) if (day_key and mon_key) else self._window_keys(vk_id)
+        new_day, new_mon = await self._reconcile_script(keys=[dk, mk], args=[delta])
+        return int(new_day), int(new_mon)
