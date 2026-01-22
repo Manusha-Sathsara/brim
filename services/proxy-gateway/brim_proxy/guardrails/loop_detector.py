@@ -22,3 +22,15 @@ return 1
 """
 
 
+class LoopDetector:
+    """Sliding-window Redis ZSET loop detector preventing runaway agent recursion."""
+
+    def __init__(self, redis_client: aioredis.Redis) -> None:
+        self._script = redis_client.register_script(_LOOP_LUA)
+
+    async def check_and_record(
+        self,
+        vk_id: uuid.UUID,
+        session_id: str | None,
+        prompt_sig: str,
+        fallback_ctx: str = "",
