@@ -34,3 +34,15 @@ class LoopDetector:
         session_id: str | None,
         prompt_sig: str,
         fallback_ctx: str = "",
+        max_repeats: int = 6,
+        window_s: int = 20,
+    ) -> bool:
+        sess = session_id or hashlib.sha256(fallback_ctx.encode()).hexdigest()[:16]
+        sig_hash = hashlib.sha256(prompt_sig.encode()).hexdigest()[:16]
+        key = f"brm:loop:{vk_id}:{sess}:{sig_hash}"
+        now_ms = int(time.time() * 1000)
+        allowed = await self._script(
+            keys=[key],
+            args=[now_ms, window_s * 1000, max_repeats, f"{now_ms}:{uuid.uuid4().hex[:8]}"],
+        )
+        return int(allowed) == 1
