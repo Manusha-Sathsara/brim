@@ -94,3 +94,30 @@ def _safe_json_or_passthrough(resp: httpx.Response, headers: dict[str, str]) -> 
         return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/plain"), headers=headers)
 
 
+async def _reconcile_safe(budget: BudgetManager | None, policy: PolicyRecord, decision: BudgetDecision | None, est: int, actual: int) -> int:
+    if budget is None or decision is None:
+        return max(0, min(policy.daily_cap_microcents, policy.monthly_cap_microcents) - actual)
+    new_day, new_mon = await budget.reconcile(policy.virtual_key_id, est, actual, decision.day_key, decision.mon_key)
+    return max(0, min(policy.daily_cap_microcents - new_day, policy.monthly_cap_microcents - new_mon))
+
+
+def create_proxy_app(
+    kek_priv_pem: bytes,
+    store: ProxyStore | None = None,
+    upstream_client: httpx.AsyncClient | None = None,
+    redis_client: aioredis.Redis | None = None,
+    pii_pepper: bytes | None = None,
+) -> FastAPI:
+    app = FastAPI(title="Brim Proxy Gateway", version="0.1.0")
+    setup_telemetry(app, "proxy-gateway")
+    register_exception_handlers(app)
+
+    app.state.store = store or ProxyStore()
+    app.state.unwrapper = RamKeyUnwrapper(kek_priv_pem)
+    app.state.upstream = upstream_client or httpx.AsyncClient(timeout=30.0)
+    app.state.redis = redis_client
+    app.state.budget = BudgetManager(redis_client) if redis_client is not None else None
+    app.state.loop_detector = LoopDetector(redis_client) if redis_client is not None else None
+    app.state.pii_pepper = pii_pepper or os.environ.get("BRIM_PII_PEPPER", "dev-pii-pepper").encode()
+
+    @app.get("/health/live")
