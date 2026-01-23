@@ -45,3 +45,52 @@ def _resolve_auth_and_upstream(
         primary = policy.routing_policy["primary"]
         pk_hash = hashlib.sha256(policy_key.encode()).hexdigest()
         return policy, pk_hash, f"Bearer {upstream_sk.strip()}", primary["base_url"].rstrip("/"), primary["model"], primary.get("provider", "mock")
+
+    # Explicit ZERO_CUSTODY headers: X-Brim-Policy-Key (or Bearer policy key) + X-Upstream-Authorization
+    zc_key = x_policy_key or bearer
+    if x_upstream_auth and zc_key in store.zero_custody_policies:
+        if not x_upstream_auth.strip():
+            raise ProblemDetailError(401, "INVALID_KEY", "Missing upstream secret", "Empty X-Upstream-Authorization.")
+        policy = store.zero_custody_policies[zc_key]
+        if policy.is_revoked:
+            raise ProblemDetailError(401, "INVALID_KEY", "Invalid policy key", "Policy key unknown or revoked.")
+        primary = policy.routing_policy["primary"]
+        pk_hash = hashlib.sha256(zc_key.encode()).hexdigest()
+        return policy, pk_hash, x_upstream_auth, primary["base_url"].rstrip("/"), primary["model"], primary.get("provider", "mock")
+
+    if not bearer:
+        raise ProblemDetailError(401, "UNAUTHORIZED", "Missing Bearer key", "Provide Brim virtual or policy key.")
+
+    vk_sha = hashlib.sha256(bearer.encode()).hexdigest()
+    policy = store.virtual_keys.get(vk_sha)
+    if not policy or policy.is_revoked:
+        raise ProblemDetailError(401, "INVALID_KEY", "Invalid virtual key", "Virtual key unknown or revoked.")
+
+    primary = policy.routing_policy["primary"]
+    vk_rec = store.vault_keys.get(str(primary["vault_key_id"]))
+    if not vk_rec:
+        raise ProblemDetailError(503, "VAULT_KEY_MISSING", "Missing upstream key", "Configured vault key unavailable.")
+    if vk_rec["tenant_id"] != policy.tenant_id:
+        raise ProblemDetailError(403, "KEY_TENANT_MISMATCH", "Key ownership mismatch", "Vault key does not belong to tenant.")
+    wrapped = vk_rec["wrapped"]
+    try:
+        secret = unwrapper.unwrap(
+            policy.tenant_id, vk_rec["id"], wrapped.key_version, wrapped.wrapped_dek, wrapped.ciphertext, wrapped.nonce
+        )
+    except InvalidTag as exc:
+        raise ProblemDetailError(403, "KEY_TENANT_MISMATCH", "Key decryption failed", "AAD verification failed.") from exc
+    return policy, vk_sha, f"Bearer {secret}", vk_rec["custom_base_url"], primary["model"], vk_rec["provider"]
+
+
+def _daily_pii_salt(pepper: bytes, tenant_id: uuid.UUID) -> bytes:
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return hmac.new(pepper, f"{tenant_id}:{day}".encode(), hashlib.sha256).digest()
+
+
+def _safe_json_or_passthrough(resp: httpx.Response, headers: dict[str, str]) -> Response:
+    try:
+        return JSONResponse(status_code=resp.status_code, content=resp.json(), headers=headers)
+    except ValueError:
+        return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/plain"), headers=headers)
+
+
