@@ -226,3 +226,69 @@ def create_proxy_app(
                 app.state.store.usage_buffer.append(
                     {
                         "id": str(uuid.uuid4()),
+                        "tenant_id": str(policy.tenant_id),
+                        "virtual_key_id": str(policy.virtual_key_id),
+                        "provider": provider,
+                        "model": model,
+                        "cache_status": "MISS",
+                        "prompt_tokens": in_tok,
+                        "completion_tokens": out_tok,
+                        "cost_microcents": cost,
+                        "gateway_overhead_ms": overhead_ms,
+                    }
+                )
+
+            return StreamingResponse(
+                tee_sse_stream(upstream_resp, prompt_tokens_est, _record_stream, reverse_map=reverse_map or None),
+                status_code=upstream_resp.status_code,
+                media_type="text/event-stream",
+                headers={"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}"},
+            )
+
+        try:
+            resp = await app.state.upstream.post(
+                f"{base_url}/chat/completions",
+                json=payload_out,
+                headers={"Authorization": upstream_auth, "Content-Type": "application/json"},
+            )
+        except httpx.HTTPError as exc:
+            await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+            raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
+
+        overhead_ms = int((time.perf_counter() - t0) * 1000)
+        if resp.status_code >= 400:
+            rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+            return _safe_json_or_passthrough(
+                resp,
+                {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)},
+            )
+
+        try:
+            data = resp.json()
+        except ValueError:
+            rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+            return _safe_json_or_passthrough(resp, {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)})
+
+        if reverse_map and isinstance(data.get("choices"), list):
+            for ch in data["choices"]:
+                msg = ch.get("message")
+                if isinstance(msg, dict) and isinstance(msg.get("content"), str):
+                    msg["content"] = rehydrate_pii(msg["content"], reverse_map)
+
+        usage = data.get("usage") or {}
+        in_tok = int(usage.get("prompt_tokens", prompt_tokens_est))
+        out_tok = int(usage.get("completion_tokens", 0))
+        cost = app.state.store.compute_cost_microcents(model, in_tok, out_tok)
+        remaining = await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
+
+        app.state.store.usage_buffer.append(
+            {
+                "id": str(uuid.uuid4()),
+                "tenant_id": str(policy.tenant_id),
+                "virtual_key_id": str(policy.virtual_key_id),
+                "provider": provider,
+                "model": model,
+                "cache_status": "MISS",
+                "prompt_tokens": in_tok,
+                "completion_tokens": out_tok,
+                "cost_microcents": cost,
