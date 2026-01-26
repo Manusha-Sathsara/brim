@@ -136,3 +136,50 @@ def create_proxy_app(
         x_brim_policy_key: str | None = Header(default=None, alias="X-Brim-Policy-Key"),
         x_brim_session_id: str | None = Header(default=None, alias="X-Brim-Session-Id"),
     ) -> Any:
+        t0 = time.perf_counter()
+        policy, vk_sha, upstream_auth, base_url, default_model, provider = _resolve_auth_and_upstream(
+            authorization, x_upstream_authorization, x_brim_policy_key, app.state.store, app.state.unwrapper
+        )
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise ProblemDetailError(422, "VALIDATION_FAILED", "Invalid JSON body", "JSON object required.")
+        raw_messages = payload.get("messages")
+        if not isinstance(raw_messages, list):
+            raise ProblemDetailError(422, "VALIDATION_FAILED", "Invalid messages", "`messages` must be a list.")
+
+        raw_max = payload.get("max_tokens")
+        if raw_max is not None:
+            if isinstance(raw_max, bool):
+                raise ProblemDetailError(422, "VALIDATION_FAILED", "Invalid max_tokens", "`max_tokens` must be an integer.")
+            try:
+                parsed_max = int(raw_max)
+            except (TypeError, ValueError) as exc:
+                raise ProblemDetailError(422, "VALIDATION_FAILED", "Invalid max_tokens", "`max_tokens` must be an integer.") from exc
+            if parsed_max < 0:
+                raise ProblemDetailError(422, "VALIDATION_FAILED", "Invalid max_tokens", "`max_tokens` must be >= 0.")
+            est_out_tokens = min(parsed_max, 4096)
+        else:
+            est_out_tokens = 4096
+
+        model = payload.get("model") or default_model
+        prompt_text = json.dumps(raw_messages, sort_keys=True)
+
+        if app.state.loop_detector is not None:
+            sys_prompt = " ".join(str(m.get("content", "")) for m in raw_messages if isinstance(m, dict) and m.get("role") == "system")
+            client_ip = request.client.host if request.client else "unknown"
+            ok_loop = await app.state.loop_detector.check_and_record(
+                policy.virtual_key_id,
+                x_brim_session_id,
+                prompt_text,
+                fallback_ctx=f"{sys_prompt}:{client_ip}",
+                max_repeats=policy.loop_max_repeats,
+                window_s=policy.loop_window_seconds,
+            )
+            if not ok_loop:
+                raise ProblemDetailError(429, "LOOP_DETECTED", "Runaway loop blocked", "Repeated prompt threshold exceeded.")
+
+        salt = _daily_pii_salt(app.state.pii_pepper, policy.tenant_id)
+        reverse_map: dict[str, str] = {}
+        scrubbed_messages = scrub_value_recursive(raw_messages, salt, reverse_map)
+        payload_out = {**payload, "messages": scrubbed_messages}
+
