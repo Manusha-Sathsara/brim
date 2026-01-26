@@ -121,3 +121,18 @@ def create_proxy_app(
     app.state.pii_pepper = pii_pepper or os.environ.get("BRIM_PII_PEPPER", "dev-pii-pepper").encode()
 
     @app.get("/health/live")
+    async def health_live() -> dict[str, str]:
+        return {"status": "alive"}
+
+    @app.get("/health/ready")
+    async def health_ready() -> dict[str, str]:
+        return {"status": "ready"}
+
+    @app.post("/v1/chat/completions")
+    async def proxy_chat(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        x_upstream_authorization: str | None = Header(default=None, alias="X-Upstream-Authorization"),
+        x_brim_policy_key: str | None = Header(default=None, alias="X-Brim-Policy-Key"),
+        x_brim_session_id: str | None = Header(default=None, alias="X-Brim-Session-Id"),
+    ) -> Any:
