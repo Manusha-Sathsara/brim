@@ -183,3 +183,24 @@ def create_proxy_app(
         scrubbed_messages = scrub_value_recursive(raw_messages, salt, reverse_map)
         payload_out = {**payload, "messages": scrubbed_messages}
 
+        prompt_tokens_est = count_tokens_safe(prompt_text)
+        est_cost = app.state.store.compute_cost_microcents(model, prompt_tokens_est, est_out_tokens)
+
+        decision: BudgetDecision | None = None
+        if app.state.budget is not None:
+            decision = await app.state.budget.reserve(
+                policy.virtual_key_id, vk_sha, est_cost, policy.daily_cap_microcents, policy.monthly_cap_microcents
+            )
+            if not decision.allowed:
+                status = 401 if decision.reason == "KEY_REVOKED" else 429
+                raise ProblemDetailError(status, decision.reason, "Request blocked by policy", f"Policy rejected: {decision.reason}")
+
+        if payload_out.get("stream"):
+            fwd_payload = prepare_streaming_payload(payload_out)
+            req = app.state.upstream.build_request(
+                "POST",
+                f"{base_url}/chat/completions",
+                json=fwd_payload,
+                headers={"Authorization": upstream_auth, "Content-Type": "application/json"},
+            )
+            try:
