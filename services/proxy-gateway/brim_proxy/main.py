@@ -321,3 +321,49 @@ def create_proxy_app(
         if not isinstance(payload, dict) or "input" not in payload:
             raise ProblemDetailError(422, "VALIDATION_FAILED", "Invalid embeddings body", "`input` field is required.")
 
+        model = payload.get("model") or default_model
+        salt = _daily_pii_salt(app.state.pii_pepper, policy.tenant_id)
+        reverse_map: dict[str, str] = {}
+        scrubbed_input = scrub_value_recursive(payload["input"], salt, reverse_map)
+        payload_out = {**payload, "input": scrubbed_input}
+
+        in_est = count_tokens_safe(json.dumps(payload["input"]))
+        est_cost = app.state.store.compute_cost_microcents(model, in_est, 0)
+
+        decision: BudgetDecision | None = None
+        if app.state.budget is not None:
+            decision = await app.state.budget.reserve(
+                policy.virtual_key_id, vk_sha, est_cost, policy.daily_cap_microcents, policy.monthly_cap_microcents
+            )
+            if not decision.allowed:
+                status = 401 if decision.reason == "KEY_REVOKED" else 429
+                raise ProblemDetailError(status, decision.reason, "Request blocked by policy", f"Policy rejected: {decision.reason}")
+
+        try:
+            resp = await app.state.upstream.post(
+                f"{base_url}/embeddings",
+                json=payload_out,
+                headers={"Authorization": upstream_auth, "Content-Type": "application/json"},
+            )
+        except httpx.HTTPError as exc:
+            await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+            raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
+
+        if resp.status_code >= 400:
+            rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+            return _safe_json_or_passthrough(resp, {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)})
+
+        data = resp.json()
+        in_tok = int((data.get("usage") or {}).get("prompt_tokens", in_est))
+        cost = app.state.store.compute_cost_microcents(model, in_tok, 0)
+        rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
+        app.state.store.usage_buffer.append(
+            {
+                "id": str(uuid.uuid4()),
+                "tenant_id": str(policy.tenant_id),
+                "virtual_key_id": str(policy.virtual_key_id),
+                "provider": provider,
+                "model": model,
+                "cache_status": "MISS",
+                "prompt_tokens": in_tok,
+                "completion_tokens": 0,
