@@ -292,3 +292,32 @@ def create_proxy_app(
                 "prompt_tokens": in_tok,
                 "completion_tokens": out_tok,
                 "cost_microcents": cost,
+                "gateway_overhead_ms": overhead_ms,
+            }
+        )
+        return JSONResponse(
+            status_code=resp.status_code,
+            content=data,
+            headers={
+                "X-Brim-Cache-Status": "MISS",
+                "X-Brim-Provider-Used": f"{provider}/{model}",
+                "X-Brim-Cost-Microcents": str(cost),
+                "X-Brim-Budget-Remaining-Microcents": str(remaining),
+            },
+        )
+
+    @app.post("/v1/embeddings")
+    async def proxy_embeddings(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        x_upstream_authorization: str | None = Header(default=None, alias="X-Upstream-Authorization"),
+        x_brim_policy_key: str | None = Header(default=None, alias="X-Brim-Policy-Key"),
+    ) -> Any:
+        t0 = time.perf_counter()
+        policy, vk_sha, upstream_auth, base_url, default_model, provider = _resolve_auth_and_upstream(
+            authorization, x_upstream_authorization, x_brim_policy_key, app.state.store, app.state.unwrapper
+        )
+        payload = await request.json()
+        if not isinstance(payload, dict) or "input" not in payload:
+            raise ProblemDetailError(422, "VALIDATION_FAILED", "Invalid embeddings body", "`input` field is required.")
+
