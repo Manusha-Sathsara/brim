@@ -367,3 +367,19 @@ def create_proxy_app(
                 "cache_status": "MISS",
                 "prompt_tokens": in_tok,
                 "completion_tokens": 0,
+                "cost_microcents": cost,
+                "gateway_overhead_ms": int((time.perf_counter() - t0) * 1000),
+            }
+        )
+        return JSONResponse(
+            status_code=resp.status_code,
+            content=data,
+            headers={
+                "X-Brim-Cache-Status": "MISS",
+                "X-Brim-Provider-Used": f"{provider}/{model}",
+                "X-Brim-Cost-Microcents": str(cost),
+                "X-Brim-Budget-Remaining-Microcents": str(rem),
+            },
+        )
+
+    return app
