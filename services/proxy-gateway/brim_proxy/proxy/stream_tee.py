@@ -21,3 +21,31 @@ def count_tokens_safe(text: str) -> int:
     except Exception:
         return max(1, len(text) // 4)
 
+
+def prepare_streaming_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    out = dict(payload)
+    opts = dict(out.get("stream_options") or {})
+    opts["include_usage"] = True
+    out["stream_options"] = opts
+    return out
+
+
+def _process_sse_line(
+    line: str,
+    collected_text: list[str],
+    usage_state: list[int | None],
+    reverse_map: dict[str, str] | None,
+) -> bytes | None:
+    stripped = line.strip()
+    if not stripped.startswith("data: "):
+        return (line + "\n").encode("utf-8") if line else None
+    if stripped == "data: [DONE]":
+        return b"data: [DONE]\n\n"
+    try:
+        obj = json.loads(stripped[6:])
+        modified = False
+        for ch in obj.get("choices", []):
+            delta = ch.get("delta")
+            if isinstance(delta, dict) and isinstance(delta.get("content"), str):
+                collected_text.append(delta["content"])
+                if reverse_map:
