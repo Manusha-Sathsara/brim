@@ -78,3 +78,24 @@ async def tee_sse_stream(
     try:
         async for raw_chunk in upstream_resp.aiter_bytes():
             if not reverse_map:
+                yield raw_chunk
+            buffer += decoder.decode(raw_chunk, final=False)
+            while "\n" in buffer:
+                line, buffer = buffer.split("\n", 1)
+                out_bytes = _process_sse_line(line, collected_text, usage_state, reverse_map)
+                if reverse_map and out_bytes is not None:
+                    yield out_bytes
+        buffer += decoder.decode(b"", final=True)
+        if buffer.strip():
+            out_bytes = _process_sse_line(buffer, collected_text, usage_state, reverse_map)
+            if reverse_map and out_bytes is not None:
+                yield out_bytes
+    finally:
+        with anyio.CancelScope(shield=True):
+            await upstream_resp.aclose()
+            full_text = "".join(collected_text)
+            final_in = int(usage_state[0] if usage_state[0] is not None else prompt_tokens_est)
+            final_out = int(usage_state[1] if usage_state[1] is not None else count_tokens_safe(full_text))
+            res = on_complete(final_in, final_out, full_text)
+            if hasattr(res, "__await__"):
+                await res
