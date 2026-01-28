@@ -49,3 +49,17 @@ def _process_sse_line(
             if isinstance(delta, dict) and isinstance(delta.get("content"), str):
                 collected_text.append(delta["content"])
                 if reverse_map:
+                    delta["content"] = rehydrate_pii(delta["content"], reverse_map)
+                    modified = True
+        usage = obj.get("usage")
+        if isinstance(usage, dict):
+            if usage.get("prompt_tokens") is not None:
+                usage_state[0] = int(usage["prompt_tokens"])
+            if usage.get("completion_tokens") is not None:
+                usage_state[1] = int(usage["completion_tokens"])
+        if modified:
+            return f"data: {json.dumps(obj)}\n\n".encode("utf-8")
+    except json.JSONDecodeError:
+        pass
+    return f"{stripped}\n\n".encode("utf-8")
+
