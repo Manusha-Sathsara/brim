@@ -63,3 +63,18 @@ def _process_sse_line(
         pass
     return f"{stripped}\n\n".encode("utf-8")
 
+
+async def tee_sse_stream(
+    upstream_resp: httpx.Response,
+    prompt_tokens_est: int,
+    on_complete: Callable[[int, int, str], Any],
+    reverse_map: dict[str, str] | None = None,
+) -> AsyncIterator[bytes]:
+    """Forward SSE chunks immediately; shield cleanup/reconcile on client disconnect."""
+    usage_state: list[int | None] = [prompt_tokens_est, None]
+    collected_text: list[str] = []
+    decoder = codecs.getincrementaldecoder("utf-8")("ignore")
+    buffer = ""
+    try:
+        async for raw_chunk in upstream_resp.aiter_bytes():
+            if not reverse_map:
