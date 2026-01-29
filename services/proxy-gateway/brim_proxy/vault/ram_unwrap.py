@@ -36,3 +36,12 @@ class RamKeyUnwrapper:
                 return secret
             del self._cache[cache_key]
 
+        dek = self._priv.decrypt(
+            wrapped_dek,
+            padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
+        )
+        plaintext = AESGCM(dek).decrypt(nonce, ciphertext, cache_key.encode()).decode()
+        self._cache[cache_key] = (now + self._ttl_s, plaintext)
+        if len(self._cache) > self._max_items:
+            self._cache.popitem(last=False)
+        return plaintext
