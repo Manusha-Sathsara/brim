@@ -64,3 +64,21 @@ class ProxyStore:
         in_rate, out_rate = self.pricing_per_1m.get(model, (100_000_000, 200_000_000))
         return (in_tok * in_rate + out_tok * out_rate) // 1_000_000
 
+    @classmethod
+    def with_demo_key(cls, kek_pub_pem: bytes) -> "ProxyStore":
+        store = cls()
+        t_id, v_id, vk_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        wrapped = encrypt_upstream_key(kek_pub_pem, tenant_id=t_id, key_id=v_id, version=1, plaintext="sk-demo-upstream")
+        store.seed_vault_key(v_id, t_id, "mock", "http://mock-llm/v1", wrapped)
+        store.seed_virtual_key(
+            "brm_vk_demo",
+            PolicyRecord(
+                tenant_id=t_id,
+                virtual_key_id=vk_id,
+                custody_mode="ENVELOPE_VAULT",
+                daily_cap_microcents=100_000_000,
+                monthly_cap_microcents=1_000_000_000,
+                routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(v_id), "model": "mock-gpt-4o"}},
+            ),
+        )
+        return store
