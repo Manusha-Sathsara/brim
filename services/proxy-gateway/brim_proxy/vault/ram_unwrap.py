@@ -18,3 +18,21 @@ class RamKeyUnwrapper:
         self._max_items = max_items
         self._cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
 
+    def unwrap(
+        self,
+        tenant_id: UUID,
+        key_id: UUID,
+        version: int,
+        wrapped_dek: bytes,
+        ciphertext: bytes,
+        nonce: bytes,
+    ) -> str:
+        cache_key = f"{tenant_id}:{key_id}:{version}"
+        now = time.monotonic()
+        if cache_key in self._cache:
+            exp, secret = self._cache[cache_key]
+            if exp > now:
+                self._cache.move_to_end(cache_key)
+                return secret
+            del self._cache[cache_key]
+
