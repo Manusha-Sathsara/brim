@@ -28,3 +28,15 @@ async def _redis_available() -> bool:
     finally:
         await r.aclose()
 
+
+def test_deterministic_pii_scrubber_preserves_cache_and_rehydrates() -> None:
+    salt = b"tenant-daily-salt"
+    s1, rmap1 = scrub_pii_deterministic("Email alice@acme.io and key sk-proj-abc1234567890", salt)
+    s2, _ = scrub_pii_deterministic("Email alice@acme.io and key sk-proj-abc1234567890", salt)
+    assert s1 == s2  # Same input + same day salt => identical prompt => cache preserved!
+    assert "alice@acme.io" not in s1
+    assert "sk-proj-abc1234567890" not in s1
+
+    restored = rehydrate_pii(f"Sent reply to {s1.split()[1]}", rmap1)
+    assert "alice@acme.io" in restored
+
