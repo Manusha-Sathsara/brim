@@ -68,3 +68,17 @@ async def test_redis_lua_concurrent_budget_hydration_loop_and_revocation() -> No
         )
         allowed = [res for res in results if res.allowed]
         blocked = [res for res in results if not res.allowed]
+        assert len(allowed) == 5
+        assert len(blocked) == 15
+        assert hydrated_calls >= 1
+
+        # Reconcile actual=400_000 (refund 600_000) -> allows 1 more 500_000 call
+        await bm.reconcile(vk_id, reserved=1_000_000, actual=400_000)
+        after_refund = await bm.reserve(vk_id, vk_hash, est_microcents=500_000, daily_cap=5_000_000, monthly_cap=50_000_000)
+        assert after_refund.allowed is True
+
+        # Revoked key rejected atomically inside Lua
+        await r.set(f"brm:revoked:{vk_hash}", "1")
+        rev_res = await bm.reserve(vk_id, vk_hash, est_microcents=100, daily_cap=5_000_000, monthly_cap=50_000_000)
+        assert rev_res.allowed is False
+        assert rev_res.reason == "KEY_REVOKED"
