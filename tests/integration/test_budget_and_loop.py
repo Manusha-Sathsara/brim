@@ -1,0 +1,30 @@
+import asyncio
+import os
+import uuid
+
+import httpx
+import pytest
+import redis.asyncio as aioredis
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from brim_mock_llm.main import create_mock_llm_app
+from brim_proxy.guardrails.budget_lua import BudgetManager
+from brim_proxy.guardrails.loop_detector import LoopDetector
+from brim_proxy.guardrails.pii_scrubber import rehydrate_pii, scrub_pii_deterministic
+from brim_proxy.main import PolicyRecord, ProxyStore, create_proxy_app
+from app.vault.envelope import encrypt_upstream_key
+
+REDIS_URL = os.environ.get("BRIM_REDIS_URL", "redis://127.0.0.1:6379/0")
+
+
+async def _redis_available() -> bool:
+    r = aioredis.from_url(REDIS_URL, decode_responses=True)
+    try:
+        await r.ping()
+        return True
+    except Exception:
+        return False
+    finally:
+        await r.aclose()
+
