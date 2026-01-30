@@ -54,3 +54,17 @@ async def test_redis_lua_concurrent_budget_hydration_loop_and_revocation() -> No
 
         async def _hydrate(_vk_id: uuid.UUID) -> tuple[int, int]:
             nonlocal hydrated_calls
+            hydrated_calls += 1
+            return 0, 0
+
+        bm = BudgetManager(r, hydrate_fn=_hydrate)
+
+        # 20 parallel calls each reserving 1_000_000 microcents ($0.01) against $0.05 (5_000_000) daily cap
+        results = await asyncio.gather(
+            *[
+                bm.reserve(vk_id, vk_hash, est_microcents=1_000_000, daily_cap=5_000_000, monthly_cap=50_000_000)
+                for _ in range(20)
+            ]
+        )
+        allowed = [res for res in results if res.allowed]
+        blocked = [res for res in results if not res.allowed]
