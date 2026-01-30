@@ -40,3 +40,17 @@ def test_deterministic_pii_scrubber_preserves_cache_and_rehydrates() -> None:
     restored = rehydrate_pii(f"Sent reply to {s1.split()[1]}", rmap1)
     assert "alice@acme.io" in restored
 
+
+@pytest.mark.asyncio
+async def test_redis_lua_concurrent_budget_hydration_loop_and_revocation() -> None:
+    if not await _redis_available():
+        pytest.skip("Valkey not reachable on 127.0.0.1:6379")
+
+    r = aioredis.from_url(REDIS_URL, decode_responses=True)
+    try:
+        vk_id = uuid.uuid4()
+        vk_hash = f"testhash_{vk_id.hex}"
+        hydrated_calls = 0
+
+        async def _hydrate(_vk_id: uuid.UUID) -> tuple[int, int]:
+            nonlocal hydrated_calls
