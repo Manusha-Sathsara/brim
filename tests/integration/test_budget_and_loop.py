@@ -142,3 +142,21 @@ async def test_proxy_blocks_loop_and_budget_with_429() -> None:
                 assert ok.status_code == 200
             blocked = await client.post(
                 "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "Loop me"}]},
+                headers={"Authorization": f"Bearer {raw_vk}", "X-Brim-Session-Id": "agent-loop-1"},
+            )
+            assert blocked.status_code == 429
+            assert blocked.json()["code"] == "LOOP_DETECTED"
+    finally:
+        await r.aclose()
+
+
+@pytest.mark.asyncio
+async def test_proxy_budget_exceeded_429_and_upstream_error_releases_reservation() -> None:
+    if not await _redis_available():
+        pytest.skip("Valkey not reachable on 127.0.0.1:6379")
+
+    priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pub_pem = priv.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    priv_pem = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+
