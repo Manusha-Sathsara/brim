@@ -125,3 +125,20 @@ async def test_proxy_blocks_loop_and_budget_with_429() -> None:
         ),
     )
 
+    proxy_app = create_proxy_app(
+        kek_priv_pem=priv_pem,
+        store=store,
+        upstream_client=httpx.AsyncClient(transport=httpx.ASGITransport(app=mock_app)),
+        redis_client=r,
+    )
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy_app), base_url="http://proxy") as client:
+            for _ in range(3):
+                ok = await client.post(
+                    "/v1/chat/completions",
+                    json={"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "Loop me"}]},
+                    headers={"Authorization": f"Bearer {raw_vk}", "X-Brim-Session-Id": "agent-loop-1"},
+                )
+                assert ok.status_code == 200
+            blocked = await client.post(
+                "/v1/chat/completions",
