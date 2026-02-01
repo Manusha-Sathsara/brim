@@ -160,3 +160,33 @@ async def test_proxy_budget_exceeded_429_and_upstream_error_releases_reservation
     pub_pem = priv.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
     priv_pem = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
 
+    r = aioredis.from_url(REDIS_URL, decode_responses=True)
+    mock_app = create_mock_llm_app()
+    t_id, v_id, vk_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    raw_vk = f"brm_vk_{uuid.uuid4().hex}"
+    store = ProxyStore()
+    store.seed_vault_key(v_id, t_id, "mock", "http://mock-llm/v1", encrypt_upstream_key(pub_pem, t_id, v_id, 1, "sk-123456"))
+    store.seed_virtual_key(
+        raw_vk,
+        PolicyRecord(
+            tenant_id=t_id,
+            virtual_key_id=vk_id,
+            custody_mode="ENVELOPE_VAULT",
+            daily_cap_microcents=100_000,
+            monthly_cap_microcents=50_000_000,
+            routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(v_id), "model": "mock-gpt-4o"}},
+        ),
+    )
+    proxy_app = create_proxy_app(
+        kek_priv_pem=priv_pem,
+        store=store,
+        upstream_client=httpx.AsyncClient(transport=httpx.ASGITransport(app=mock_app)),
+        redis_client=r,
+    )
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy_app), base_url="http://proxy") as client:
+            # 1. Upstream 503 releases full reservation back to 1_000_000
+            mock_app.state.fault_status = 503
+            err = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "max_tokens": 100, "messages": [{"role": "user", "content": "hi"}]},
