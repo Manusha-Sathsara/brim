@@ -97,3 +97,31 @@ async def test_redis_lua_concurrent_budget_hydration_loop_and_revocation() -> No
 
 
 @pytest.mark.asyncio
+async def test_proxy_blocks_loop_and_budget_with_429() -> None:
+    if not await _redis_available():
+        pytest.skip("Valkey not reachable on 127.0.0.1:6379")
+
+    priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pub_pem = priv.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    priv_pem = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+
+    r = aioredis.from_url(REDIS_URL, decode_responses=True)
+    mock_app = create_mock_llm_app()
+    t_id, v_id, vk_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    raw_vk = f"brm_vk_{uuid.uuid4().hex}"
+    store = ProxyStore()
+    store.seed_vault_key(v_id, t_id, "mock", "http://mock-llm/v1", encrypt_upstream_key(pub_pem, t_id, v_id, 1, "sk-123456"))
+    store.seed_virtual_key(
+        raw_vk,
+        PolicyRecord(
+            tenant_id=t_id,
+            virtual_key_id=vk_id,
+            custody_mode="ENVELOPE_VAULT",
+            daily_cap_microcents=50_000_000,
+            monthly_cap_microcents=500_000_000,
+            loop_max_repeats=3,
+            loop_window_seconds=20,
+            routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(v_id), "model": "mock-gpt-4o"}},
+        ),
+    )
+
