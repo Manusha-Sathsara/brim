@@ -82,3 +82,18 @@ async def test_redis_lua_concurrent_budget_hydration_loop_and_revocation() -> No
         rev_res = await bm.reserve(vk_id, vk_hash, est_microcents=100, daily_cap=5_000_000, monthly_cap=50_000_000)
         assert rev_res.allowed is False
         assert rev_res.reason == "KEY_REVOKED"
+
+        # Loop detector (calls 1..6 pass, 7th returns False)
+        ld = LoopDetector(r)
+        for i in range(6):
+            assert await ld.check_and_record(vk_id, "sess-1", "repeat-sig", max_repeats=6, window_s=20) is True
+        assert await ld.check_and_record(vk_id, "sess-1", "repeat-sig", max_repeats=6, window_s=20) is False
+        # Without explicit session_id, fallback key still blocks tight loop
+        for i in range(6):
+            assert await ld.check_and_record(vk_id, None, "no-sess-sig", fallback_ctx="sys:1.2.3.4", max_repeats=6, window_s=20) is True
+        assert await ld.check_and_record(vk_id, None, "no-sess-sig", fallback_ctx="sys:1.2.3.4", max_repeats=6, window_s=20) is False
+    finally:
+        await r.aclose()
+
+
+@pytest.mark.asyncio
