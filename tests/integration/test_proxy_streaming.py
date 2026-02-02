@@ -47,3 +47,31 @@ async def test_proxy_envelope_vault_chat_embeddings_and_zero_custody() -> None:
             tenant_id=t_id,
             virtual_key_id=vk_id,
             custody_mode="ENVELOPE_VAULT",
+            daily_cap_microcents=100_000_000,
+            monthly_cap_microcents=1_000_000_000,
+            routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(vault_id), "model": "mock-gpt-4o"}},
+        ),
+    )
+    zc_policy_id = uuid.uuid4()
+    store.seed_zero_custody_policy(
+        policy_key="brm_zc_pol_1",
+        policy=PolicyRecord(
+            tenant_id=t_id,
+            virtual_key_id=zc_policy_id,
+            custody_mode="ZERO_CUSTODY",
+            daily_cap_microcents=100_000_000,
+            monthly_cap_microcents=1_000_000_000,
+            routing_policy={"mode": "balanced", "primary": {"provider": "mock", "model": "mock-gpt-4o", "base_url": "http://mock-llm/v1"}},
+        ),
+    )
+
+    proxy_app = create_proxy_app(
+        kek_priv_pem=priv_pem,
+        store=store,
+        upstream_client=httpx.AsyncClient(transport=mock_transport),
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy_app), base_url="http://proxy") as client:
+        # 1. Envelope Vault non-streaming chat completion
+        r1 = await client.post(
+            "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "Hello Brim"}]},
