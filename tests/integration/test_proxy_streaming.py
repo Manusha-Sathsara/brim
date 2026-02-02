@@ -23,3 +23,27 @@ def _gen_rsa_pem_pair() -> tuple[bytes, bytes]:
 
 
 @pytest.mark.asyncio
+async def test_proxy_envelope_vault_chat_embeddings_and_zero_custody() -> None:
+    pub_pem, priv_pem = _gen_rsa_pem_pair()
+    mock_app = create_mock_llm_app()
+    mock_transport = httpx.ASGITransport(app=mock_app)
+
+    t_id, vault_id, vk_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    upstream_secret = "sk-real-upstream-secret-9999"
+    wrapped = encrypt_upstream_key(pub_pem, tenant_id=t_id, key_id=vault_id, version=1, plaintext=upstream_secret)
+
+    raw_vk = "brm_vk_test_key_123"
+    store = ProxyStore()
+    store.seed_vault_key(
+        vault_id=vault_id,
+        tenant_id=t_id,
+        provider="mock",
+        custom_base_url="http://mock-llm/v1",
+        wrapped=wrapped,
+    )
+    store.seed_virtual_key(
+        raw_key=raw_vk,
+        policy=PolicyRecord(
+            tenant_id=t_id,
+            virtual_key_id=vk_id,
+            custody_mode="ENVELOPE_VAULT",
