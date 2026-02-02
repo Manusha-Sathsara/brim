@@ -190,3 +190,19 @@ async def test_proxy_budget_exceeded_429_and_upstream_error_releases_reservation
             err = await client.post(
                 "/v1/chat/completions",
                 json={"model": "mock-gpt-4o", "max_tokens": 100, "messages": [{"role": "user", "content": "hi"}]},
+                headers={"Authorization": f"Bearer {raw_vk}"},
+            )
+            assert err.status_code == 503
+            assert int(err.headers["X-Brim-Budget-Remaining-Microcents"]) == 100_000
+
+            # 2. Request whose estimated reservation exceeds remaining 100_000 -> 429 BUDGET_EXCEEDED
+            mock_app.state.fault_status = None
+            over = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "max_tokens": 4096, "messages": [{"role": "user", "content": "hello"}]},
+                headers={"Authorization": f"Bearer {raw_vk}"},
+            )
+            assert over.status_code == 429
+            assert over.json()["code"] == "BUDGET_EXCEEDED"
+    finally:
+        await r.aclose()
