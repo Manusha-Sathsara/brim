@@ -150,3 +150,45 @@ async def test_proxy_handles_upstream_502_non_json_pii_sse_rehydration_and_revok
         PolicyRecord(
             tenant_id=t_id,
             virtual_key_id=vk_id,
+            custody_mode="ENVELOPE_VAULT",
+            daily_cap_microcents=100_000_000,
+            monthly_cap_microcents=1_000_000_000,
+            routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(v_id), "model": "mock-gpt-4o"}},
+        ),
+    )
+    store.seed_zero_custody_policy(
+        "brm_zc_revoked",
+        PolicyRecord(
+            tenant_id=t_id,
+            virtual_key_id=uuid.uuid4(),
+            custody_mode="ZERO_CUSTODY",
+            daily_cap_microcents=100_000_000,
+            monthly_cap_microcents=1_000_000_000,
+            is_revoked=True,
+            routing_policy={"mode": "balanced", "primary": {"provider": "mock", "model": "mock-gpt-4o", "base_url": "http://mock-llm/v1"}},
+        ),
+    )
+    store.seed_zero_custody_policy(
+        "brm_zc_active",
+        PolicyRecord(
+            tenant_id=t_id,
+            virtual_key_id=uuid.uuid4(),
+            custody_mode="ZERO_CUSTODY",
+            daily_cap_microcents=100_000_000,
+            monthly_cap_microcents=1_000_000_000,
+            routing_policy={"mode": "balanced", "primary": {"provider": "mock", "model": "mock-gpt-4o", "base_url": "http://mock-llm/v1"}},
+        ),
+    )
+
+    proxy_app = create_proxy_app(
+        kek_priv_pem=priv_pem,
+        store=store,
+        upstream_client=httpx.AsyncClient(transport=httpx.ASGITransport(app=mock_app)),
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy_app), base_url="http://proxy") as client:
+        # Negative max_tokens rejected 422
+        bad = await client.post(
+            "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "max_tokens": -100, "messages": [{"role": "user", "content": "hi"}]},
+            headers={"Authorization": "Bearer brm_vk_ok"},
+        )
