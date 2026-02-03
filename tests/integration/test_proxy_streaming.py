@@ -192,3 +192,16 @@ async def test_proxy_handles_upstream_502_non_json_pii_sse_rehydration_and_revok
             json={"model": "mock-gpt-4o", "max_tokens": -100, "messages": [{"role": "user", "content": "hi"}]},
             headers={"Authorization": "Bearer brm_vk_ok"},
         )
+        assert bad.status_code == 422
+
+        # Revoked ZC policy via X-Upstream-Authorization rejected 401
+        rev_zc = await client.post(
+            "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "hi"}]},
+            headers={"X-Brim-Policy-Key": "brm_zc_revoked", "X-Upstream-Authorization": "Bearer sk-ephemeral"},
+        )
+        assert rev_zc.status_code == 401
+
+        # Active ZC policy via X-Brim-Policy-Key + X-Upstream-Authorization works
+        ok_zc = await client.post(
+            "/v1/chat/completions",
