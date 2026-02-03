@@ -121,3 +121,32 @@ async def test_proxy_sse_streaming_and_midstream_disconnect_reconciles() -> None
             assert resp.status_code == 200
             lines = [line async for line in resp.aiter_lines() if line.startswith("data: ")]
         assert lines[-1] == "data: [DONE]"
+        assert mock_app.state.last_payload.get("stream_options", {}).get("include_usage") is True
+
+        # Mid-stream abort: read 1 chunk then close -> fallback tiktoken usage still recorded
+        async with client.stream(
+            "POST",
+            "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "stream": True, "messages": [{"role": "user", "content": "Abort early"}]},
+            headers={"Authorization": "Bearer brm_vk_demo"},
+        ) as resp2:
+            async for line in resp2.aiter_lines():
+                if line.startswith("data: "):
+                    break
+        assert len(proxy_app.state.store.usage_buffer) >= 2
+
+
+@pytest.mark.asyncio
+async def test_proxy_handles_upstream_502_non_json_pii_sse_rehydration_and_revoked_zc() -> None:
+    pub_pem, priv_pem = _gen_rsa_pem_pair()
+    mock_app = create_mock_llm_app()
+    t_id, v_id, vk_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    wrapped = encrypt_upstream_key(pub_pem, tenant_id=t_id, key_id=v_id, version=1, plaintext="sk-123456")
+
+    store = ProxyStore()
+    store.seed_vault_key(v_id, t_id, "mock", "http://mock-llm/v1", wrapped)
+    store.seed_virtual_key(
+        "brm_vk_ok",
+        PolicyRecord(
+            tenant_id=t_id,
+            virtual_key_id=vk_id,
