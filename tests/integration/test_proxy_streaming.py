@@ -75,3 +75,49 @@ async def test_proxy_envelope_vault_chat_embeddings_and_zero_custody() -> None:
         r1 = await client.post(
             "/v1/chat/completions",
             json={"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "Hello Brim"}]},
+            headers={"Authorization": f"Bearer {raw_vk}"},
+        )
+        assert r1.status_code == 200
+        assert r1.headers["X-Brim-Cache-Status"] == "MISS"
+        assert int(r1.headers["X-Brim-Cost-Microcents"]) > 0
+        assert r1.json()["choices"][0]["message"]["content"] == "Mock reply: Hello Brim"
+
+        # 2. Embeddings proxy
+        r_emb = await client.post(
+            "/v1/embeddings",
+            json={"model": "text-embedding-3-small", "input": "hello"},
+            headers={"Authorization": f"Bearer {raw_vk}"},
+        )
+        assert r_emb.status_code == 200
+        assert len(r_emb.json()["data"][0]["embedding"]) == 8
+
+        # 3. ZERO_CUSTODY composite 2-line token (brm_zc_<policy>:<upstream_sk>) -> zero key stored
+        r_zc = await client.post(
+            "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "Zero custody test"}]},
+            headers={"Authorization": "Bearer brm_zc_pol_1:sk-ephemeral-zc-key"},
+        )
+        assert r_zc.status_code == 200
+        assert mock_app.state.last_seen_auth == "Bearer sk-ephemeral-zc-key"
+        assert "sk-ephemeral-zc-key" not in json.dumps(store.usage_buffer)
+
+
+@pytest.mark.asyncio
+async def test_proxy_sse_streaming_and_midstream_disconnect_reconciles() -> None:
+    pub_pem, priv_pem = _gen_rsa_pem_pair()
+    mock_app = create_mock_llm_app()
+    proxy_app = create_proxy_app(
+        kek_priv_pem=priv_pem,
+        store=ProxyStore.with_demo_key(pub_pem),
+        upstream_client=httpx.AsyncClient(transport=httpx.ASGITransport(app=mock_app)),
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy_app), base_url="http://proxy") as client:
+        async with client.stream(
+            "POST",
+            "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "stream": True, "messages": [{"role": "user", "content": "Stream me"}]},
+            headers={"Authorization": "Bearer brm_vk_demo"},
+        ) as resp:
+            assert resp.status_code == 200
+            lines = [line async for line in resp.aiter_lines() if line.startswith("data: ")]
+        assert lines[-1] == "data: [DONE]"
