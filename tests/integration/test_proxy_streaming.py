@@ -205,3 +205,29 @@ async def test_proxy_handles_upstream_502_non_json_pii_sse_rehydration_and_revok
         # Active ZC policy via X-Brim-Policy-Key + X-Upstream-Authorization works
         ok_zc = await client.post(
             "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "hello"}]},
+            headers={"X-Brim-Policy-Key": "brm_zc_active", "X-Upstream-Authorization": "Bearer sk-ephemeral"},
+        )
+        assert ok_zc.status_code == 200
+
+        # Streaming PII scrubbing + rehydration round-trip
+        async with client.stream(
+            "POST",
+            "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "stream": True, "messages": [{"role": "user", "content": "Reach alice@acme.io"}]},
+            headers={"Authorization": "Bearer brm_vk_ok"},
+        ) as sresp:
+            chunks = [line async for line in sresp.aiter_lines() if line.startswith("data: ") and line != "data: [DONE]"]
+        joined = "".join(json.loads(c[6:])["choices"][0]["delta"].get("content", "") for c in chunks)
+        assert "alice@acme.io" in joined
+        assert "alice@acme.io" not in json.dumps(mock_app.state.last_payload)
+
+        # Non-JSON upstream 502 returns 502 cleanly (no unhandled JSONDecodeError)
+        mock_app.state.fault_status = 502
+        mock_app.state.fault_non_json = True
+        r502 = await client.post(
+            "/v1/chat/completions",
+            json={"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "fail"}]},
+            headers={"Authorization": "Bearer brm_vk_ok"},
+        )
+        assert r502.status_code == 502
