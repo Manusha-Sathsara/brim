@@ -15,3 +15,19 @@ async def test_fail_open_falls_back_on_gateway_unreachable_but_never_on_429() ->
     dead_client = httpx.AsyncClient(transport=httpx.MockTransport(_dead_handler))
     direct_client = httpx.AsyncClient(transport=httpx.ASGITransport(app=mock_app))
 
+    sdk = BrimClient(
+        base_url="http://brim-dead/v1",
+        api_key="brm_vk_demo",
+        fallback_base_url="http://mock-llm/v1",
+        fallback_api_key="sk-direct-fallback",
+        fail_open=True,
+        connect_timeout_ms=800,
+        http_client=dead_client,
+        fallback_http_client=direct_client,
+    )
+    resp = await sdk.chat_completions({"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "Hi"}]})
+    assert resp.status_code == 200
+    assert resp.headers.get("X-Brim-Fail-Open") == "DIRECT_FALLBACK"
+    assert mock_app.state.last_seen_auth == "Bearer sk-direct-fallback"
+
+    # Intentional 429 LOOP_DETECTED from Brim MUST NOT bypass policy via fail-open!
