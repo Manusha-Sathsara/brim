@@ -31,3 +31,20 @@ async def test_fail_open_falls_back_on_gateway_unreachable_but_never_on_429() ->
     assert mock_app.state.last_seen_auth == "Bearer sk-direct-fallback"
 
     # Intentional 429 LOOP_DETECTED from Brim MUST NOT bypass policy via fail-open!
+    async def _loop_429(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"code": "LOOP_DETECTED"})
+
+    policy_sdk = BrimClient(
+        base_url="http://brim-live/v1",
+        api_key="brm_vk_demo",
+        fallback_base_url="http://mock-llm/v1",
+        fallback_api_key="sk-direct-fallback",
+        fail_open=True,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(_loop_429)),
+        fallback_http_client=direct_client,
+    )
+    blocked = await policy_sdk.chat_completions({"model": "mock-gpt-4o", "messages": [{"role": "user", "content": "Loop"}]})
+    assert blocked.status_code == 429
+    assert blocked.json()["code"] == "LOOP_DETECTED"
+
+
