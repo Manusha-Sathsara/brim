@@ -26,3 +26,15 @@
 4. **Cross-Tenant `vault_key_id` in `ZERO_CUSTODY` Routing & Unwrap Budget Leak:** Added `vk_rec["tenant_id"] != policy.tenant_id` check in `router.py` and budget release on `_unwrap_route_auth` failure.
 5. **Null `temperature`/`top_p` Crash & Missing `is_single_turn` in Tier-1 Key:** Fixed both in `semantic_cache.py`.
 
+## 5. Test & Verification Results
+| Suite | Command | Result | Scope / Caveats |
+| :--- | :--- | :--- | :--- |
+| Full Suite (Phase 1–3) | `d:\dev\brim\.venv\Scripts\pytest.exe d:\dev\brim\tests -v` | **20 passed, 0 failed, 0 skipped** (4.20s) | Verified against live `pgvector:pg16` + `valkey:8` + cached ONNX `bge-small-en-v1.5` |
+
+## 6. Improvements & Obstacles
+- **Obstacle:** First `fastembed` run downloads ~45 MB ONNX weights from HuggingFace (requires network once; subsequent runs work completely offline).
+- **Improvement for Phase 4:** Add MongoDB (`pymongo`) telemetry persistence (`usage_events`) and wire `worker-cron` + CI gate + RAG root-cause explainer.
+
+## 7. What's Ahead (Phase 4 Readiness)
+- **Entry Criteria Met:** Yes — semantic cache, ONNX embeddings, complexity routing, and streaming/non-streaming circuit-breaker failover are verified.
+- **Next Phase:** [phase-4-rag-explainer-cron-and-ci.md](../superpowers/plans/phase-4-rag-explainer-cron-and-ci.md) (Async MongoDB/Postgres billing rollups, 4 lease-locked cron jobs, CI/CD PR cost gate, and citation-verified RAG cost explainer).
