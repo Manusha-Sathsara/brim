@@ -11,3 +11,18 @@
 | Task 3.1 | Tier-1 Redis exact + Tier-2 ONNX (`bge-small-en-v1.5`) partitioned `pgvector` semantic cache + SSE replay | **Done** | Added `tools`, `response_format`, `top_p`, `is_single_turn` scoping + `HIT_SEMANTIC` synthetic SSE |
 | Task 3.2 | Complexity router (`economy`/`balanced`/`flagship`) + per-provider circuit breaker failover | **Done** | Unified failover loop across both non-streaming and `stream=True` requests |
 
+## 2. What Went Well
+- Real `fastembed` (`BAAI/bge-small-en-v1.5`, 384-dim) ONNX embeddings ran against live `pgvector:pg16` 16-way hash partitions with `FORCE RLS`, proving `HIT_EXACT`, `HIT_SEMANTIC`, cross-tenant `MISS`, and synthetic SSE replay in 4.2s total.
+- Independent reviewer caught 6 critical routing/cache interaction bugs before Phase 4.
+
+## 3. What Went Wrong
+- **`UnboundLocalError` on First Cache Store:** `cache_manager.store` initially referenced `in_tok`/`out_tok` before usage extraction; fixed immediately.
+- **Similarity Calibration Observation:** `"How do I reset my password?"` vs `"I forgot how to reset my account password"` scored `0.911` on `bge-small-en-v1.5` (below default `0.92`), whereas `"How can I reset my password?"` scored `0.9935`. Exposed `cache_similarity_threshold` per `PolicyRecord` so tenants can tune `0.88–0.95`.
+
+## 4. Missed Items & Late Discoveries (Fixed in Review Loop)
+1. **Revoked Key Cache Bypass:** Moved revocation + remaining budget check (`reserve(..., est=0)`) ahead of `cache_manager.lookup()` and added `X-Brim-Budget-Remaining-Microcents` on cache hits.
+2. **Economy/Fallback Cache Poisoning:** Selected candidate routes before cache lookup and pinned `chosen_route.model` before `cache_manager.store()`.
+3. **Streaming Failover Gap:** Unified `stream=True` into the same `select_candidate_routes()` + circuit-breaker failover loop as non-streaming calls.
+4. **Cross-Tenant `vault_key_id` in `ZERO_CUSTODY` Routing & Unwrap Budget Leak:** Added `vk_rec["tenant_id"] != policy.tenant_id` check in `router.py` and budget release on `_unwrap_route_auth` failure.
+5. **Null `temperature`/`top_p` Crash & Missing `is_single_turn` in Tier-1 Key:** Fixed both in `semantic_cache.py`.
+
