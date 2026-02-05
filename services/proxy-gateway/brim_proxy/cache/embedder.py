@@ -13,3 +13,12 @@ class LocalEmbedder:
         if self._model is None:
             from fastembed import TextEmbedding
 
+            self._model = TextEmbedding(model_name=self._model_name)
+        return self._model
+
+    def embed_sync(self, text: str) -> list[float]:
+        vec = next(self._get_model().embed([text]))
+        return [float(x) for x in vec]
+
+    async def embed(self, text: str) -> list[float]:
+        return await asyncio.to_thread(self.embed_sync, text)
