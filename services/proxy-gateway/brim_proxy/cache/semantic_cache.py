@@ -13,3 +13,28 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from brim_proxy.cache.embedder import LocalEmbedder
 from brim_shared.db import tenant_scoped_session
 
+
+@dataclass(frozen=True)
+class CacheLookupResult:
+    cache_status: str  # HIT_EXACT | HIT_SEMANTIC
+    response_payload: dict[str, Any]
+    tokens_saved: int
+
+
+def _sha256_json(val: Any) -> str:
+    return hashlib.sha256(json.dumps(val, sort_keys=True).encode()).hexdigest()
+
+
+def extract_cache_scope(payload: dict[str, Any], model: str) -> dict[str, Any]:
+    messages = payload.get("messages", [])
+    sys_parts = [str(m.get("content", "")) for m in messages if isinstance(m, dict) and m.get("role") == "system"]
+    non_sys = [m for m in messages if isinstance(m, dict) and m.get("role") != "system"]
+    is_single_turn = len(non_sys) == 1 and non_sys[0].get("role") == "user"
+    prompt_text = str(non_sys[0].get("content", "")) if is_single_turn else json.dumps(non_sys, sort_keys=True)
+    raw_temp = payload.get("temperature")
+    raw_top_p = payload.get("top_p")
+    return {
+        "model": model,
+        "sys_sha": hashlib.sha256("\n".join(sys_parts).encode()).hexdigest(),
+        "temperature": 1.0 if raw_temp is None else float(raw_temp),
+        "top_p": 1.0 if raw_top_p is None else float(raw_top_p),
