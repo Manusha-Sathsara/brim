@@ -51,3 +51,16 @@ async def stream_cached_sse(response_payload: dict[str, Any]) -> AsyncIterator[b
     model = response_payload.get("model", "cached")
     choices = response_payload.get("choices") or []
     content = ""
+    if choices and isinstance(choices[0], dict):
+        content = str((choices[0].get("message") or {}).get("content") or "")
+
+    for i, word in enumerate(content.split(" ")):
+        tok = word if i == 0 else f" {word}"
+        chunk = {
+            "id": response_payload.get("id", "chatcmpl-cache"),
+            "object": "chat.completion.chunk",
+            "model": model,
+            "choices": [{"index": 0, "delta": {"content": tok}, "finish_reason": None}],
+        }
+        yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
+
