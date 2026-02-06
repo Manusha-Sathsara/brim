@@ -38,3 +38,16 @@ def extract_cache_scope(payload: dict[str, Any], model: str) -> dict[str, Any]:
         "sys_sha": hashlib.sha256("\n".join(sys_parts).encode()).hexdigest(),
         "temperature": 1.0 if raw_temp is None else float(raw_temp),
         "top_p": 1.0 if raw_top_p is None else float(raw_top_p),
+        "tools_sha": _sha256_json(payload.get("tools") or []),
+        "resp_fmt_sha": _sha256_json(payload.get("response_format") or {}),
+        "is_single_turn": is_single_turn,
+        "prompt_text": prompt_text,
+        "prompt_exact_sha": hashlib.sha256(prompt_text.encode()).hexdigest(),
+    }
+
+
+async def stream_cached_sse(response_payload: dict[str, Any]) -> AsyncIterator[bytes]:
+    """Synthetically stream a cached JSON chat completion as standard OpenAI SSE chunks."""
+    model = response_payload.get("model", "cached")
+    choices = response_payload.get("choices") or []
+    content = ""
