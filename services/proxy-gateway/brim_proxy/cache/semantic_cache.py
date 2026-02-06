@@ -64,3 +64,30 @@ async def stream_cached_sse(response_payload: dict[str, Any]) -> AsyncIterator[b
         }
         yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
 
+    done_chunk = {
+        "id": response_payload.get("id", "chatcmpl-cache"),
+        "object": "chat.completion.chunk",
+        "model": model,
+        "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+        "usage": response_payload.get("usage", {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}),
+    }
+    yield f"data: {json.dumps(done_chunk)}\n\n".encode("utf-8")
+    yield b"data: [DONE]\n\n"
+
+
+class SemanticCacheManager:
+    """Two-tier cache: Tier 1 Redis exact match + Tier 2 partitioned pgvector ONNX similarity."""
+
+    def __init__(
+        self,
+        redis_client: aioredis.Redis,
+        db_session_factory: async_sessionmaker[AsyncSession],
+        embedder: LocalEmbedder,
+    ) -> None:
+        self._r = redis_client
+        self._sm = db_session_factory
+        self._embedder = embedder
+
+    @staticmethod
+    def _exact_key(tenant_id: UUID, vk_id: UUID, scope: dict[str, Any]) -> str:
+        return (
