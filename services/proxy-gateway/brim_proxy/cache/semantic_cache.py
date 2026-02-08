@@ -91,3 +91,17 @@ class SemanticCacheManager:
     @staticmethod
     def _exact_key(tenant_id: UUID, vk_id: UUID, scope: dict[str, Any]) -> str:
         return (
+            f"brm:exact:{tenant_id}:{vk_id}:{scope['model']}:{scope['sys_sha']}:"
+            f"{scope['temperature']}:{scope['top_p']}:{scope['tools_sha']}:"
+            f"{scope['resp_fmt_sha']}:{int(scope['is_single_turn'])}:{scope['prompt_exact_sha']}"
+        )
+
+    async def lookup(
+        self,
+        tenant_id: UUID,
+        vk_id: UUID,
+        payload: dict[str, Any],
+        model: str,
+        similarity_threshold: float = 0.92,
+    ) -> tuple[CacheLookupResult | None, dict[str, Any], list[float] | None]:
+        scope = extract_cache_scope(payload, model)
