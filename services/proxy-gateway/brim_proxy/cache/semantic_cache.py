@@ -175,3 +175,34 @@ class SemanticCacheManager:
         await self._r.set(ekey, json.dumps({"payload": response_payload, "tokens_saved": tokens_saved}), ex=ttl_seconds)
 
         if not scope["is_single_turn"] or vec is None:
+            return
+        vec_literal = "[" + ",".join(f"{x:.6f}" for x in vec) + "]"
+        exp = datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)
+        async with tenant_scoped_session(self._sm, tenant_id) as session:
+            await session.execute(
+                text(
+                    "INSERT INTO semantic_cache_entries ("
+                    "  tenant_id, virtual_key_id, model, system_prompt_sha256, temperature, top_p,"
+                    "  tools_sha256, response_format_sha256, is_single_turn, prompt_exact_sha256,"
+                    "  embedding, response_payload, tokens_saved, expires_at"
+                    ") VALUES ("
+                    "  :tid, :vkid, :model, :sys_sha, :temp, :top_p, :tools_sha, :resp_fmt_sha,"
+                    "  TRUE, :exact_sha, CAST(:vec AS vector), CAST(:resp AS jsonb), :tok_saved, :exp"
+                    ")"
+                ),
+                {
+                    "tid": str(tenant_id),
+                    "vkid": str(vk_id),
+                    "model": scope["model"],
+                    "sys_sha": scope["sys_sha"],
+                    "temp": scope["temperature"],
+                    "top_p": scope["top_p"],
+                    "tools_sha": scope["tools_sha"],
+                    "resp_fmt_sha": scope["resp_fmt_sha"],
+                    "exact_sha": scope["prompt_exact_sha"],
+                    "vec": vec_literal,
+                    "resp": json.dumps(response_payload),
+                    "tok_saved": tokens_saved,
+                    "exp": exp,
+                },
+            )
