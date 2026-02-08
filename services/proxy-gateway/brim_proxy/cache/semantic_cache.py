@@ -160,3 +160,18 @@ class SemanticCacheManager:
                 return CacheLookupResult("HIT_SEMANTIC", row[0], int(row[1])), scope, vec
 
         return None, scope, vec
+
+    async def store(
+        self,
+        tenant_id: UUID,
+        vk_id: UUID,
+        scope: dict[str, Any],
+        vec: list[float] | None,
+        response_payload: dict[str, Any],
+        tokens_saved: int,
+        ttl_seconds: int = 86400,
+    ) -> None:
+        ekey = self._exact_key(tenant_id, vk_id, scope)
+        await self._r.set(ekey, json.dumps({"payload": response_payload, "tokens_saved": tokens_saved}), ex=ttl_seconds)
+
+        if not scope["is_single_turn"] or vec is None:
