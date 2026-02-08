@@ -105,3 +105,58 @@ class SemanticCacheManager:
         similarity_threshold: float = 0.92,
     ) -> tuple[CacheLookupResult | None, dict[str, Any], list[float] | None]:
         scope = extract_cache_scope(payload, model)
+        ekey = self._exact_key(tenant_id, vk_id, scope)
+
+        raw = await self._r.get(ekey)
+        if raw:
+            cached = json.loads(raw)
+            return CacheLookupResult("HIT_EXACT", cached["payload"], int(cached.get("tokens_saved", 0))), scope, None
+
+        if not scope["is_single_turn"]:
+            return None, scope, None
+
+        vec = await self._embedder.embed(scope["prompt_text"])
+        vec_literal = "[" + ",".join(f"{x:.6f}" for x in vec) + "]"
+
+        async with tenant_scoped_session(self._sm, tenant_id) as session:
+            cnt_row = (
+                await session.execute(
+                    text(
+                        "SELECT COUNT(*) FROM semantic_cache_entries "
+                        "WHERE tenant_id = :tid AND virtual_key_id = :vkid AND model = :model AND expires_at > NOW()"
+                    ),
+                    {"tid": str(tenant_id), "vkid": str(vk_id), "model": model},
+                )
+            ).scalar_one()
+            if int(cnt_row) >= 2000:
+                await session.execute(text("SET LOCAL hnsw.iterative_scan = 'relaxed_order'"))
+                await session.execute(text("SET LOCAL hnsw.max_scan_tuples = 50000"))
+
+            row = (
+                await session.execute(
+                    text(
+                        "SELECT response_payload, tokens_saved, 1 - (embedding <=> CAST(:vec AS vector)) AS sim "
+                        "FROM semantic_cache_entries "
+                        "WHERE tenant_id = :tid AND virtual_key_id = :vkid AND model = :model "
+                        "  AND system_prompt_sha256 = :sys_sha AND temperature = :temp AND top_p = :top_p "
+                        "  AND tools_sha256 = :tools_sha AND response_format_sha256 = :resp_fmt_sha "
+                        "  AND is_single_turn = TRUE AND expires_at > NOW() "
+                        "ORDER BY embedding <=> CAST(:vec AS vector) ASC LIMIT 1"
+                    ),
+                    {
+                        "vec": vec_literal,
+                        "tid": str(tenant_id),
+                        "vkid": str(vk_id),
+                        "model": model,
+                        "sys_sha": scope["sys_sha"],
+                        "temp": scope["temperature"],
+                        "top_p": scope["top_p"],
+                        "tools_sha": scope["tools_sha"],
+                        "resp_fmt_sha": scope["resp_fmt_sha"],
+                    },
+                )
+            ).first()
+            if row and float(row[2]) >= similarity_threshold:
+                return CacheLookupResult("HIT_SEMANTIC", row[0], int(row[1])), scope, vec
+
+        return None, scope, vec
