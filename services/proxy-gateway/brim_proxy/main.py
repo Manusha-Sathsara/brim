@@ -298,6 +298,8 @@ def create_proxy_app(
                 status = 401 if decision.reason == "KEY_REVOKED" else 429
                 raise ProblemDetailError(status, decision.reason, "Request blocked by policy", f"Policy rejected: {decision.reason}")
 
+        static_zc_auth = upstream_auth if policy.custody_mode == "ZERO_CUSTODY" else None
+
         if payload_out.get("stream"):
             fwd_payload = prepare_streaming_payload(payload_out)
             req = app.state.upstream.build_request(
