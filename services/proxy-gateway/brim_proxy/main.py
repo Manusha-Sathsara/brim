@@ -166,6 +166,8 @@ def create_proxy_app(
         x_upstream_authorization: str | None = Header(default=None, alias="X-Upstream-Authorization"),
         x_brim_policy_key: str | None = Header(default=None, alias="X-Brim-Policy-Key"),
         x_brim_session_id: str | None = Header(default=None, alias="X-Brim-Session-Id"),
+        x_brim_cache: str = Header(default="auto", alias="X-Brim-Cache"),
+        x_brim_route_hint: str = Header(default="auto", alias="X-Brim-Route-Hint"),
     ) -> Any:
         t0 = time.perf_counter()
         policy, vk_sha, upstream_auth, base_url, default_model, provider = _resolve_auth_and_upstream(
@@ -214,8 +216,78 @@ def create_proxy_app(
         scrubbed_messages = scrub_value_recursive(raw_messages, salt, reverse_map)
         payload_out = {**payload, "messages": scrubbed_messages}
 
+        # Select initial routes BEFORE cache lookup so cache model key matches chosen tier.
+        candidates = select_candidate_routes(
+            policy,
+            route_hint=x_brim_route_hint,
+            prompt_chars=len(prompt_text),
+            requested_model=payload.get("model"),
+            breakers=app.state.breakers,
+            store_vault_keys=app.state.store.vault_keys,
+        )
+        initial_model = candidates[0].model if candidates else model
+        initial_provider = candidates[0].provider if candidates else provider
+
+        # Check live Redis revocation (and remaining cap) before serving cached replies.
+        cache_hit_rem = min(policy.daily_cap_microcents, policy.monthly_cap_microcents)
+        if app.state.budget is not None:
+            pre_check = await app.state.budget.reserve(
+                policy.virtual_key_id, vk_sha, 0, policy.daily_cap_microcents, policy.monthly_cap_microcents
+            )
+            if not pre_check.allowed:
+                status = 401 if pre_check.reason == "KEY_REVOKED" else 429
+                raise ProblemDetailError(status, pre_check.reason, "Request blocked by policy", f"Policy rejected: {pre_check.reason}")
+            cache_hit_rem = pre_check.remaining_microcents
+
+        # 3. Two-tier Semantic Cache lookup (after loop, revocation, & PII scrubbing)
+        cache_scope = None
+        cache_vec = None
+        if app.state.cache_manager is not None and policy.semantic_cache_enabled and x_brim_cache != "bypass":
+            hit, cache_scope, cache_vec = await app.state.cache_manager.lookup(
+                policy.tenant_id,
+                policy.virtual_key_id,
+                payload_out,
+                initial_model,
+                similarity_threshold=policy.cache_similarity_threshold,
+            )
+            if hit is not None:
+                hit_payload = json.loads(json.dumps(hit.response_payload))
+                if reverse_map and isinstance(hit_payload.get("choices"), list):
+                    for ch in hit_payload["choices"]:
+                        msg = ch.get("message")
+                        if isinstance(msg, dict) and isinstance(msg.get("content"), str):
+                            msg["content"] = rehydrate_pii(msg["content"], reverse_map)
+                saved = app.state.store.compute_cost_microcents(initial_model, hit.tokens_saved, 0)
+                app.state.store.usage_buffer.append(
+                    {
+                        "id": str(uuid.uuid4()),
+                        "tenant_id": str(policy.tenant_id),
+                        "virtual_key_id": str(policy.virtual_key_id),
+                        "provider": initial_provider,
+                        "model": initial_model,
+                        "cache_status": hit.cache_status,
+                        "prompt_tokens": 0,
+                        "completion_tokens": 0,
+                        "cost_microcents": 0,
+                        "saved_microcents": saved,
+                        "gateway_overhead_ms": int((time.perf_counter() - t0) * 1000),
+                    }
+                )
+                hit_headers = {
+                    "X-Brim-Cache-Status": hit.cache_status,
+                    "X-Brim-Provider-Used": f"{initial_provider}/{initial_model}",
+                    "X-Brim-Cost-Microcents": "0",
+                    "X-Brim-Budget-Remaining-Microcents": str(cache_hit_rem),
+                }
+                if payload_out.get("stream"):
+                    return StreamingResponse(stream_cached_sse(hit_payload), media_type="text/event-stream", headers=hit_headers)
+                return JSONResponse(status_code=200, content=hit_payload, headers=hit_headers)
+
+        if not candidates:
+            raise ProblemDetailError(503, "NO_HEALTHY_UPSTREAM", "All upstream providers unavailable", "Circuit breakers open.")
+
         prompt_tokens_est = count_tokens_safe(prompt_text)
-        est_cost = app.state.store.compute_cost_microcents(model, prompt_tokens_est, est_out_tokens)
+        est_cost = app.state.store.compute_cost_microcents(initial_model, prompt_tokens_est, est_out_tokens)
 
         decision: BudgetDecision | None = None
         if app.state.budget is not None:
