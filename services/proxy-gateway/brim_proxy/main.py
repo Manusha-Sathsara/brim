@@ -13,10 +13,13 @@ from cryptography.exceptions import InvalidTag
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
+from brim_proxy.cache.semantic_cache import SemanticCacheManager, stream_cached_sse
 from brim_proxy.guardrails.budget_lua import BudgetDecision, BudgetManager
 from brim_proxy.guardrails.loop_detector import LoopDetector
 from brim_proxy.guardrails.pii_scrubber import rehydrate_pii, scrub_value_recursive
 from brim_proxy.proxy.stream_tee import count_tokens_safe, prepare_streaming_payload, tee_sse_stream
+from brim_proxy.routing.circuit_breaker import CircuitBreakerRegistry
+from brim_proxy.routing.router import CandidateRoute, select_candidate_routes
 from brim_proxy.store import PolicyRecord, ProxyStore
 from brim_proxy.vault.ram_unwrap import RamKeyUnwrapper
 from brim_shared.errors import ProblemDetailError, register_exception_handlers
@@ -99,6 +102,30 @@ async def _reconcile_safe(budget: BudgetManager | None, policy: PolicyRecord, de
         return max(0, min(policy.daily_cap_microcents, policy.monthly_cap_microcents) - actual)
     new_day, new_mon = await budget.reconcile(policy.virtual_key_id, est, actual, decision.day_key, decision.mon_key)
     return max(0, min(policy.daily_cap_microcents - new_day, policy.monthly_cap_microcents - new_mon))
+
+
+def _unwrap_route_auth(
+    policy: PolicyRecord,
+    route: CandidateRoute,
+    static_upstream_auth: str | None,
+    store: ProxyStore,
+    unwrapper: RamKeyUnwrapper,
+) -> str:
+    if static_upstream_auth is not None:
+        return static_upstream_auth
+    vk_rec = store.vault_keys.get(str(route.vault_key_id))
+    if not vk_rec:
+        raise ProblemDetailError(503, "VAULT_KEY_MISSING", "Missing upstream key", "Configured vault key unavailable.")
+    if vk_rec["tenant_id"] != policy.tenant_id:
+        raise ProblemDetailError(403, "KEY_TENANT_MISMATCH", "Key ownership mismatch", "Vault key does not belong to tenant.")
+    wrapped = vk_rec["wrapped"]
+    try:
+        secret = unwrapper.unwrap(
+            policy.tenant_id, vk_rec["id"], wrapped.key_version, wrapped.wrapped_dek, wrapped.ciphertext, wrapped.nonce
+        )
+    except InvalidTag as exc:
+        raise ProblemDetailError(403, "KEY_TENANT_MISMATCH", "Key decryption failed", "AAD verification failed.") from exc
+    return f"Bearer {secret}"
 
 
 def create_proxy_app(
