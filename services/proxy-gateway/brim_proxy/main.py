@@ -134,6 +134,8 @@ def create_proxy_app(
     upstream_client: httpx.AsyncClient | None = None,
     redis_client: aioredis.Redis | None = None,
     pii_pepper: bytes | None = None,
+    cache_manager: SemanticCacheManager | None = None,
+    breaker_registry: CircuitBreakerRegistry | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Brim Proxy Gateway", version="0.1.0")
     setup_telemetry(app, "proxy-gateway")
@@ -145,6 +147,8 @@ def create_proxy_app(
     app.state.redis = redis_client
     app.state.budget = BudgetManager(redis_client) if redis_client is not None else None
     app.state.loop_detector = LoopDetector(redis_client) if redis_client is not None else None
+    app.state.cache_manager = cache_manager
+    app.state.breakers = breaker_registry or CircuitBreakerRegistry()
     app.state.pii_pepper = pii_pepper or os.environ.get("BRIM_PII_PEPPER", "dev-pii-pepper").encode()
 
     @app.get("/health/live")
