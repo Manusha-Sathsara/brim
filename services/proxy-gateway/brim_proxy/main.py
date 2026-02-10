@@ -376,7 +376,7 @@ def create_proxy_app(
                 tee_sse_stream(upstream_resp, prompt_tokens_est, _record_stream, reverse_map=reverse_map or None),
                 status_code=upstream_resp.status_code,
                 media_type="text/event-stream",
-                headers={"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}"},
+                headers={"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{s_provider}/{s_model}"},
             )
 
         try:
