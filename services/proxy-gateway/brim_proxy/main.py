@@ -326,6 +326,23 @@ def create_proxy_app(
                     await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
                     raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
 
+                is_trigger = (upstream_resp.status_code == 429 and "429" in route.trigger_on) or (
+                    upstream_resp.status_code >= 500 and "5xx" in route.trigger_on
+                )
+                if upstream_resp.status_code == 429 or upstream_resp.status_code >= 500:
+                    app.state.breakers.record_failure(route.target_id)
+                    if has_next and is_trigger:
+                        await upstream_resp.aread()
+                        await upstream_resp.aclose()
+                        continue
+                else:
+                    app.state.breakers.record_success(route.target_id)
+                chosen_stream_route = route
+                break
+
+            assert upstream_resp is not None
+            s_model = chosen_stream_route.model
+            s_provider = chosen_stream_route.provider
             if upstream_resp.status_code >= 400:
                 await upstream_resp.aread()
                 await upstream_resp.aclose()
