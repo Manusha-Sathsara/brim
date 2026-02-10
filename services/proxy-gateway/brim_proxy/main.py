@@ -301,18 +301,30 @@ def create_proxy_app(
         static_zc_auth = upstream_auth if policy.custody_mode == "ZERO_CUSTODY" else None
 
         if payload_out.get("stream"):
-            fwd_payload = prepare_streaming_payload(payload_out)
-            req = app.state.upstream.build_request(
-                "POST",
-                f"{base_url}/chat/completions",
-                json=fwd_payload,
-                headers={"Authorization": upstream_auth, "Content-Type": "application/json"},
-            )
-            try:
-                upstream_resp = await app.state.upstream.send(req, stream=True)
-            except httpx.HTTPError as exc:
-                await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
-                raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
+            upstream_resp: httpx.Response | None = None
+            chosen_stream_route = candidates[0]
+            for idx, route in enumerate(candidates):
+                try:
+                    route_auth = _unwrap_route_auth(policy, route, static_zc_auth, app.state.store, app.state.unwrapper)
+                except ProblemDetailError:
+                    await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+                    raise
+                fwd_payload = prepare_streaming_payload({**payload_out, "model": route.model})
+                req = app.state.upstream.build_request(
+                    "POST",
+                    f"{route.base_url}/chat/completions",
+                    json=fwd_payload,
+                    headers={"Authorization": route_auth, "Content-Type": "application/json"},
+                )
+                has_next = idx < len(candidates) - 1
+                try:
+                    upstream_resp = await app.state.upstream.send(req, stream=True)
+                except httpx.HTTPError as exc:
+                    app.state.breakers.record_failure(route.target_id)
+                    if has_next and "timeout" in route.trigger_on:
+                        continue
+                    await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+                    raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
 
             if upstream_resp.status_code >= 400:
                 await upstream_resp.aread()
