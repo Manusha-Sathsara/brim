@@ -349,13 +349,13 @@ def create_proxy_app(
                 rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
                 return _safe_json_or_passthrough(
                     upstream_resp,
-                    {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)},
+                    {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{s_provider}/{s_model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)},
                 )
 
             overhead_ms = int((time.perf_counter() - t0) * 1000)
 
             async def _record_stream(in_tok: int, out_tok: int, _text: str) -> None:
-                cost = app.state.store.compute_cost_microcents(model, in_tok, out_tok)
+                cost = app.state.store.compute_cost_microcents(s_model, in_tok, out_tok)
                 await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
                 app.state.store.usage_buffer.append(
                     {
