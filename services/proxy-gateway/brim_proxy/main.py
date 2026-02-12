@@ -379,15 +379,40 @@ def create_proxy_app(
                 headers={"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{s_provider}/{s_model}"},
             )
 
-        try:
-            resp = await app.state.upstream.post(
-                f"{base_url}/chat/completions",
-                json=payload_out,
-                headers={"Authorization": upstream_auth, "Content-Type": "application/json"},
+        resp: httpx.Response | None = None
+        chosen_route = candidates[0]
+        for idx, route in enumerate(candidates):
+            try:
+                route_auth = _unwrap_route_auth(policy, route, static_zc_auth, app.state.store, app.state.unwrapper)
+            except ProblemDetailError:
+                await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+                raise
+            route_payload = {**payload_out, "model": route.model}
+            has_next = idx < len(candidates) - 1
+            try:
+                resp = await app.state.upstream.post(
+                    f"{route.base_url}/chat/completions",
+                    json=route_payload,
+                    headers={"Authorization": route_auth, "Content-Type": "application/json"},
+                )
+            except httpx.HTTPError as exc:
+                app.state.breakers.record_failure(route.target_id)
+                if has_next and "timeout" in route.trigger_on:
+                    continue
+                await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+                raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
+
+            is_trigger = (resp.status_code == 429 and "429" in route.trigger_on) or (
+                resp.status_code >= 500 and "5xx" in route.trigger_on
             )
-        except httpx.HTTPError as exc:
-            await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
-            raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
+            if resp.status_code == 429 or resp.status_code >= 500:
+                app.state.breakers.record_failure(route.target_id)
+                if has_next and is_trigger:
+                    continue
+            else:
+                app.state.breakers.record_success(route.target_id)
+            chosen_route = route
+            break
 
         overhead_ms = int((time.perf_counter() - t0) * 1000)
         if resp.status_code >= 400:
