@@ -454,12 +454,6 @@ def create_proxy_app(
                 if isinstance(msg, dict) and isinstance(msg.get("content"), str):
                     msg["content"] = rehydrate_pii(msg["content"], reverse_map)
 
-        usage = data.get("usage") or {}
-        in_tok = int(usage.get("prompt_tokens", prompt_tokens_est))
-        out_tok = int(usage.get("completion_tokens", 0))
-        cost = app.state.store.compute_cost_microcents(model, in_tok, out_tok)
-        remaining = await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
-
         app.state.store.usage_buffer.append(
             {
                 "id": str(uuid.uuid4()),
