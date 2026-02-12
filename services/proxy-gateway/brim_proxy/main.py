@@ -414,6 +414,9 @@ def create_proxy_app(
             chosen_route = route
             break
 
+        assert resp is not None
+        model = chosen_route.model
+        provider = chosen_route.provider
         overhead_ms = int((time.perf_counter() - t0) * 1000)
         if resp.status_code >= 400:
             rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
