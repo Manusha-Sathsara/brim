@@ -431,6 +431,23 @@ def create_proxy_app(
             rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
             return _safe_json_or_passthrough(resp, {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)})
 
+        usage = data.get("usage") or {}
+        in_tok = int(usage.get("prompt_tokens", prompt_tokens_est))
+        out_tok = int(usage.get("completion_tokens", 0))
+        cost = app.state.store.compute_cost_microcents(model, in_tok, out_tok)
+        remaining = await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
+
+        if app.state.cache_manager is not None and cache_scope is not None and x_brim_cache != "bypass":
+            scoped_store = {**cache_scope, "model": chosen_route.model}
+            await app.state.cache_manager.store(
+                policy.tenant_id,
+                policy.virtual_key_id,
+                scoped_store,
+                cache_vec,
+                data,
+                tokens_saved=in_tok + out_tok,
+            )
+
         if reverse_map and isinstance(data.get("choices"), list):
             for ch in data["choices"]:
                 msg = ch.get("message")
