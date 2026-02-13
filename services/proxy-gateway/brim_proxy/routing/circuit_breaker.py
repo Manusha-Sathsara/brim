@@ -25,3 +25,15 @@ class CircuitBreakerRegistry:
             return CircuitState.HALF_OPEN
         return CircuitState.OPEN
 
+    def allow_request(self, target_id: str) -> bool:
+        return self.state_of(target_id) != CircuitState.OPEN
+
+    def record_success(self, target_id: str) -> None:
+        self._failures.pop(target_id, None)
+        self._opened_at.pop(target_id, None)
+
+    def record_failure(self, target_id: str) -> None:
+        cnt = self._failures.get(target_id, 0) + 1
+        self._failures[target_id] = cnt
+        if cnt >= self._threshold:
+            self._opened_at[target_id] = time.monotonic()
