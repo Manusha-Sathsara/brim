@@ -26,3 +26,15 @@ def select_candidate_routes(
     """Order primary/economy + fallback routes while skipping OPEN circuit breakers."""
     rp = policy.routing_policy
     mode = rp.get("mode", "balanced")
+    use_economy = (
+        route_hint == "economy"
+        or (route_hint == "auto" and mode == "economy")
+        or (route_hint == "auto" and mode == "balanced" and prompt_chars <= 24 and rp.get("economy") is not None)
+    )
+    first_spec = rp["economy"] if (use_economy and rp.get("economy")) else rp["primary"]
+    specs = [first_spec] + list(rp.get("fallbacks") or [])
+
+    routes: list[CandidateRoute] = []
+    for idx, spec in enumerate(specs):
+        vk_id = spec.get("vault_key_id")
+        if vk_id:
