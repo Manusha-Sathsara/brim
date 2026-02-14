@@ -52,3 +52,17 @@ def select_candidate_routes(
             base_url = spec["base_url"].rstrip("/")
 
         if breakers is not None and not breakers.allow_request(target_id):
+            continue
+
+        model = (requested_model if (idx == 0 and requested_model and not use_economy) else None) or spec["model"]
+        routes.append(
+            CandidateRoute(
+                target_id=target_id,
+                vault_key_id=str(vk_id) if vk_id else None,
+                provider=provider,
+                base_url=base_url,
+                model=model,
+                trigger_on=tuple(spec.get("trigger_on") or ("429", "5xx", "timeout")),
+            )
+        )
+    return routes
