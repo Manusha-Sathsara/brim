@@ -38,3 +38,17 @@ def select_candidate_routes(
     for idx, spec in enumerate(specs):
         vk_id = spec.get("vault_key_id")
         if vk_id:
+            vk_rec = store_vault_keys.get(str(vk_id))
+            if not vk_rec or vk_rec["tenant_id"] != policy.tenant_id:
+                continue
+            target_id = str(vk_id)
+            provider = vk_rec["provider"]
+            base_url = vk_rec["custom_base_url"]
+        else:
+            if not spec.get("base_url"):
+                continue
+            target_id = f"zc:{policy.virtual_key_id}:{idx}"
+            provider = spec.get("provider", "mock")
+            base_url = spec["base_url"].rstrip("/")
+
+        if breakers is not None and not breakers.allow_request(target_id):
