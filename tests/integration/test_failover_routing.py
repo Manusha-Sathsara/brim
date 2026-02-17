@@ -26,3 +26,15 @@ async def test_circuit_breaker_trips_and_routes_to_fallback_and_economy_hint() -
         async with httpx.AsyncClient(transport=transport, base_url=f"http://{request.url.host}") as c:
             return await c.request(request.method, request.url.path, content=request.content, headers=dict(request.headers))
 
+    t_id = uuid.uuid4()
+    v_prim, v_econ, v_fb = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    vk_raw = "brm_vk_failover_test"
+    store = ProxyStore()
+    store.seed_vault_key(v_prim, t_id, "openai", "http://primary-llm/v1", encrypt_upstream_key(pub_pem, t_id, v_prim, 1, "sk-p"))
+    store.seed_vault_key(v_econ, t_id, "groq", "http://fallback-llm/v1", encrypt_upstream_key(pub_pem, t_id, v_econ, 1, "sk-e"))
+    store.seed_vault_key(v_fb, t_id, "gemini", "http://fallback-llm/v1", encrypt_upstream_key(pub_pem, t_id, v_fb, 1, "sk-f"))
+    store.seed_virtual_key(
+        vk_raw,
+        PolicyRecord(
+            tenant_id=t_id,
+            virtual_key_id=uuid.uuid4(),
