@@ -105,3 +105,16 @@ async def test_circuit_breaker_trips_and_routes_to_fallback_and_economy_hint() -
         for _ in range(3):
             breakers.record_failure(str(v_fb))
         r503 = await client.post(
+            "/v1/chat/completions",
+            json={"messages": [{"role": "user", "content": "No providers left"}]},
+            headers={"Authorization": f"Bearer {vk_raw}", "X-Brim-Route-Hint": "flagship"},
+        )
+        assert r503.status_code == 503
+        assert r503.json()["code"] == "NO_HEALTHY_UPSTREAM"
+
+        # 7. HALF_OPEN recovery -> CLOSED on success
+        breakers_fast = CircuitBreakerRegistry(failure_threshold=1, cooldown_s=0.0)
+        breakers_fast.record_failure("t1")
+        assert breakers_fast.state_of("t1") == CircuitState.HALF_OPEN
+        breakers_fast.record_success("t1")
+        assert breakers_fast.state_of("t1") == CircuitState.CLOSED
