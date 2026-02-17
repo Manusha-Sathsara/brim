@@ -79,3 +79,29 @@ async def test_circuit_breaker_trips_and_routes_to_fallback_and_economy_hint() -
             assert r.status_code == 200
             assert r.headers["X-Brim-Provider-Used"] == "gemini/gemini-2.0-flash"
 
+        assert breakers.state_of(str(v_prim)) == CircuitState.OPEN
+
+        # 4th call skips primary immediately without even hitting primary_mock
+        primary_mock.state.last_seen_auth = ""
+        r4 = await client.post(
+            "/v1/chat/completions",
+            json={"messages": [{"role": "user", "content": "After breaker open"}]},
+            headers={"Authorization": f"Bearer {vk_raw}", "X-Brim-Route-Hint": "flagship"},
+        )
+        assert r4.status_code == 200
+        assert primary_mock.state.last_seen_auth == ""
+
+
+        # 5. Streaming failover when primary breaker is OPEN
+        r_stream = await client.post(
+            "/v1/chat/completions",
+            json={"stream": True, "messages": [{"role": "user", "content": "Stream fallback"}]},
+            headers={"Authorization": f"Bearer {vk_raw}", "X-Brim-Route-Hint": "flagship"},
+        )
+        assert r_stream.status_code == 200
+        assert r_stream.headers["X-Brim-Provider-Used"] == "gemini/gemini-2.0-flash"
+
+        # 6. All breakers OPEN -> 503 NO_HEALTHY_UPSTREAM
+        for _ in range(3):
+            breakers.record_failure(str(v_fb))
+        r503 = await client.post(
