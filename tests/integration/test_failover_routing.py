@@ -38,3 +38,44 @@ async def test_circuit_breaker_trips_and_routes_to_fallback_and_economy_hint() -
         PolicyRecord(
             tenant_id=t_id,
             virtual_key_id=uuid.uuid4(),
+            custody_mode="ENVELOPE_VAULT",
+            daily_cap_microcents=100_000_000,
+            monthly_cap_microcents=1_000_000_000,
+            routing_policy={
+                "mode": "balanced",
+                "primary": {"vault_key_id": str(v_prim), "model": "mock-gpt-4o"},
+                "economy": {"vault_key_id": str(v_econ), "model": "llama-3.1-8b"},
+                "fallbacks": [{"vault_key_id": str(v_fb), "model": "gemini-2.0-flash", "trigger_on": ["429", "5xx", "timeout"]}],
+            },
+        ),
+    )
+
+    breakers = CircuitBreakerRegistry(failure_threshold=3, cooldown_s=30.0)
+    proxy_app = create_proxy_app(
+        kek_priv_pem=priv_pem,
+        store=store,
+        upstream_client=httpx.AsyncClient(transport=httpx.MockTransport(_multi_upstream)),
+        breaker_registry=breakers,
+    )
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy_app), base_url="http://proxy") as client:
+        # 1. Economy hint routes directly to groq/llama-3.1-8b
+        econ_r = await client.post(
+            "/v1/chat/completions",
+            json={"messages": [{"role": "user", "content": "ok"}]},
+            headers={"Authorization": f"Bearer {vk_raw}", "X-Brim-Route-Hint": "economy"},
+        )
+        assert econ_r.status_code == 200
+        assert econ_r.headers["X-Brim-Provider-Used"] == "groq/llama-3.1-8b"
+
+        # 2. Primary fails 3 times with 429 -> each request transparently fails over to gemini fallback; after 3 failures breaker opens!
+        primary_mock.state.fault_status = 429
+        for _ in range(3):
+            r = await client.post(
+                "/v1/chat/completions",
+                json={"messages": [{"role": "user", "content": "Need primary"}]},
+                headers={"Authorization": f"Bearer {vk_raw}", "X-Brim-Route-Hint": "flagship"},
+            )
+            assert r.status_code == 200
+            assert r.headers["X-Brim-Provider-Used"] == "gemini/gemini-2.0-flash"
+
