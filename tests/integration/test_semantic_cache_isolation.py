@@ -55,3 +55,15 @@ async def test_two_tier_semantic_cache_scoping_rls_and_synthetic_sse() -> None:
     vk1_id, vk2_id = uuid.uuid4(), uuid.uuid4()
     vk1_raw, vk2_raw = f"brm_vk_{uuid.uuid4().hex}", f"brm_vk_{uuid.uuid4().hex}"
 
+    store = ProxyStore()
+    store.seed_vault_key(v1, t1, "mock", "http://mock-llm/v1", encrypt_upstream_key(pub_pem, t1, v1, 1, "sk-t1"))
+    store.seed_vault_key(v2, t2, "mock", "http://mock-llm/v1", encrypt_upstream_key(pub_pem, t2, v2, 1, "sk-t2"))
+    store.seed_virtual_key(
+        vk1_raw,
+        PolicyRecord(
+            tenant_id=t1,
+            virtual_key_id=vk1_id,
+            custody_mode="ENVELOPE_VAULT",
+            daily_cap_microcents=100_000_000,
+            monthly_cap_microcents=1_000_000_000,
+            routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(v1), "model": "mock-gpt-4o"}},
