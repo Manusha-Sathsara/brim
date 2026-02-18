@@ -79,3 +79,15 @@ async def test_two_tier_semantic_cache_scoping_rls_and_synthetic_sse() -> None:
             monthly_cap_microcents=1_000_000_000,
             routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(v2), "model": "mock-gpt-4o"}},
         ),
+    )
+
+    embedder = LocalEmbedder()
+    cache_mgr = SemanticCacheManager(redis_client=r, db_session_factory=app_sm, embedder=embedder)
+    proxy_app = create_proxy_app(
+        kek_priv_pem=priv_pem,
+        store=store,
+        upstream_client=httpx.AsyncClient(transport=httpx.ASGITransport(app=mock_app)),
+        redis_client=r,
+        cache_manager=cache_mgr,
+    )
+
