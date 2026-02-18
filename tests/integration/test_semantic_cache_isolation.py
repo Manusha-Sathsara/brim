@@ -67,3 +67,15 @@ async def test_two_tier_semantic_cache_scoping_rls_and_synthetic_sse() -> None:
             daily_cap_microcents=100_000_000,
             monthly_cap_microcents=1_000_000_000,
             routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(v1), "model": "mock-gpt-4o"}},
+        ),
+    )
+    store.seed_virtual_key(
+        vk2_raw,
+        PolicyRecord(
+            tenant_id=t2,
+            virtual_key_id=vk2_id,
+            custody_mode="ENVELOPE_VAULT",
+            daily_cap_microcents=100_000_000,
+            monthly_cap_microcents=1_000_000_000,
+            routing_policy={"mode": "balanced", "primary": {"vault_key_id": str(v2), "model": "mock-gpt-4o"}},
+        ),
