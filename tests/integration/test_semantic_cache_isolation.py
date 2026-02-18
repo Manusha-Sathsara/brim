@@ -38,3 +38,20 @@ async def _infra_available() -> bool:
 
 @pytest.mark.asyncio
 async def test_two_tier_semantic_cache_scoping_rls_and_synthetic_sse() -> None:
+    if not await _infra_available():
+        pytest.skip("Postgres/Valkey containers not reachable")
+
+    priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pub_pem = priv.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    priv_pem = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+
+    app_engine = make_async_engine(APP_URL)
+    app_sm = make_sessionmaker(app_engine)
+    r = aioredis.from_url(REDIS_URL, decode_responses=True)
+    mock_app = create_mock_llm_app()
+
+    t1, t2 = uuid.uuid4(), uuid.uuid4()
+    v1, v2 = uuid.uuid4(), uuid.uuid4()
+    vk1_id, vk2_id = uuid.uuid4(), uuid.uuid4()
+    vk1_raw, vk2_raw = f"brm_vk_{uuid.uuid4().hex}", f"brm_vk_{uuid.uuid4().hex}"
+
