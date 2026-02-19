@@ -144,3 +144,19 @@ async def test_two_tier_semantic_cache_scoping_rls_and_synthetic_sse() -> None:
                 "/v1/chat/completions",
                 json={"model": "mock-gpt-4o", "messages": [{"role": "system", "content": "Support bot"}, {"role": "user", "content": "How do I reset my password?"}]},
                 headers={"Authorization": f"Bearer {vk2_raw}"},
+            )
+            assert r_t2.headers["X-Brim-Cache-Status"] == "MISS"
+
+            # 6. Explicit null temperature/top_p + tools change MUST MISS and not crash
+            r_tools = await client.post(
+                "/v1/chat/completions",
+                json={
+                    "model": "mock-gpt-4o",
+                    "temperature": None,
+                    "top_p": None,
+                    "tools": [{"type": "function", "function": {"name": "lookup"}}],
+                    "messages": [{"role": "system", "content": "Support bot"}, {"role": "user", "content": "How do I reset my password?"}],
+                },
+                headers={"Authorization": f"Bearer {vk1_raw}", "X-Brim-Session-Id": "s6"},
+            )
+            assert r_tools.status_code == 200
