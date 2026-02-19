@@ -91,3 +91,16 @@ async def test_two_tier_semantic_cache_scoping_rls_and_synthetic_sse() -> None:
         cache_manager=cache_mgr,
     )
 
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy_app), base_url="http://proxy") as client:
+            # 1. Cold MISS for Tenant 1
+            r1 = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "messages": [{"role": "system", "content": "Support bot"}, {"role": "user", "content": "How do I reset my password?"}]},
+                headers={"Authorization": f"Bearer {vk1_raw}"},
+            )
+            assert r1.status_code == 200
+            assert r1.headers["X-Brim-Cache-Status"] == "MISS"
+
+            # 2. Tier-1 Exact HIT for Tenant 1 ($0 cost)
+            r_exact = await client.post(
