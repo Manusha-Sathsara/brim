@@ -160,3 +160,17 @@ async def test_two_tier_semantic_cache_scoping_rls_and_synthetic_sse() -> None:
                 headers={"Authorization": f"Bearer {vk1_raw}", "X-Brim-Session-Id": "s6"},
             )
             assert r_tools.status_code == 200
+            assert r_tools.headers["X-Brim-Cache-Status"] == "MISS"
+
+            # 7. Revoked key in Redis MUST be rejected (401) even on warm cache entry
+            vk1_sha = __import__("hashlib").sha256(vk1_raw.encode()).hexdigest()
+            await r.set(f"brm:revoked:{vk1_sha}", "1")
+            r_rev = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "messages": [{"role": "system", "content": "Support bot"}, {"role": "user", "content": "How do I reset my password?"}]},
+                headers={"Authorization": f"Bearer {vk1_raw}"},
+            )
+            assert r_rev.status_code == 401
+    finally:
+        await app_engine.dispose()
+        await r.aclose()
