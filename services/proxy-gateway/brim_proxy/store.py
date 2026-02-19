@@ -17,6 +17,7 @@ class PolicyRecord:
     loop_max_repeats: int = 6
     loop_window_seconds: int = 20
     semantic_cache_enabled: bool = True
+    cache_similarity_threshold: float = 0.92
     is_revoked: bool = False
 
 

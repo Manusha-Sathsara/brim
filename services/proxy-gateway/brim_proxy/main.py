@@ -13,10 +13,13 @@ from cryptography.exceptions import InvalidTag
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
+from brim_proxy.cache.semantic_cache import SemanticCacheManager, stream_cached_sse
 from brim_proxy.guardrails.budget_lua import BudgetDecision, BudgetManager
 from brim_proxy.guardrails.loop_detector import LoopDetector
 from brim_proxy.guardrails.pii_scrubber import rehydrate_pii, scrub_value_recursive
 from brim_proxy.proxy.stream_tee import count_tokens_safe, prepare_streaming_payload, tee_sse_stream
+from brim_proxy.routing.circuit_breaker import CircuitBreakerRegistry
+from brim_proxy.routing.router import CandidateRoute, select_candidate_routes
 from brim_proxy.store import PolicyRecord, ProxyStore
 from brim_proxy.vault.ram_unwrap import RamKeyUnwrapper
 from brim_shared.errors import ProblemDetailError, register_exception_handlers
@@ -101,12 +104,38 @@ async def _reconcile_safe(budget: BudgetManager | None, policy: PolicyRecord, de
     return max(0, min(policy.daily_cap_microcents - new_day, policy.monthly_cap_microcents - new_mon))
 
 
+def _unwrap_route_auth(
+    policy: PolicyRecord,
+    route: CandidateRoute,
+    static_upstream_auth: str | None,
+    store: ProxyStore,
+    unwrapper: RamKeyUnwrapper,
+) -> str:
+    if static_upstream_auth is not None:
+        return static_upstream_auth
+    vk_rec = store.vault_keys.get(str(route.vault_key_id))
+    if not vk_rec:
+        raise ProblemDetailError(503, "VAULT_KEY_MISSING", "Missing upstream key", "Configured vault key unavailable.")
+    if vk_rec["tenant_id"] != policy.tenant_id:
+        raise ProblemDetailError(403, "KEY_TENANT_MISMATCH", "Key ownership mismatch", "Vault key does not belong to tenant.")
+    wrapped = vk_rec["wrapped"]
+    try:
+        secret = unwrapper.unwrap(
+            policy.tenant_id, vk_rec["id"], wrapped.key_version, wrapped.wrapped_dek, wrapped.ciphertext, wrapped.nonce
+        )
+    except InvalidTag as exc:
+        raise ProblemDetailError(403, "KEY_TENANT_MISMATCH", "Key decryption failed", "AAD verification failed.") from exc
+    return f"Bearer {secret}"
+
+
 def create_proxy_app(
     kek_priv_pem: bytes,
     store: ProxyStore | None = None,
     upstream_client: httpx.AsyncClient | None = None,
     redis_client: aioredis.Redis | None = None,
     pii_pepper: bytes | None = None,
+    cache_manager: SemanticCacheManager | None = None,
+    breaker_registry: CircuitBreakerRegistry | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Brim Proxy Gateway", version="0.1.0")
     setup_telemetry(app, "proxy-gateway")
@@ -118,6 +147,8 @@ def create_proxy_app(
     app.state.redis = redis_client
     app.state.budget = BudgetManager(redis_client) if redis_client is not None else None
     app.state.loop_detector = LoopDetector(redis_client) if redis_client is not None else None
+    app.state.cache_manager = cache_manager
+    app.state.breakers = breaker_registry or CircuitBreakerRegistry()
     app.state.pii_pepper = pii_pepper or os.environ.get("BRIM_PII_PEPPER", "dev-pii-pepper").encode()
 
     @app.get("/health/live")
@@ -135,6 +166,8 @@ def create_proxy_app(
         x_upstream_authorization: str | None = Header(default=None, alias="X-Upstream-Authorization"),
         x_brim_policy_key: str | None = Header(default=None, alias="X-Brim-Policy-Key"),
         x_brim_session_id: str | None = Header(default=None, alias="X-Brim-Session-Id"),
+        x_brim_cache: str = Header(default="auto", alias="X-Brim-Cache"),
+        x_brim_route_hint: str = Header(default="auto", alias="X-Brim-Route-Hint"),
     ) -> Any:
         t0 = time.perf_counter()
         policy, vk_sha, upstream_auth, base_url, default_model, provider = _resolve_auth_and_upstream(
@@ -183,8 +216,78 @@ def create_proxy_app(
         scrubbed_messages = scrub_value_recursive(raw_messages, salt, reverse_map)
         payload_out = {**payload, "messages": scrubbed_messages}
 
+        # Select initial routes BEFORE cache lookup so cache model key matches chosen tier.
+        candidates = select_candidate_routes(
+            policy,
+            route_hint=x_brim_route_hint,
+            prompt_chars=len(prompt_text),
+            requested_model=payload.get("model"),
+            breakers=app.state.breakers,
+            store_vault_keys=app.state.store.vault_keys,
+        )
+        initial_model = candidates[0].model if candidates else model
+        initial_provider = candidates[0].provider if candidates else provider
+
+        # Check live Redis revocation (and remaining cap) before serving cached replies.
+        cache_hit_rem = min(policy.daily_cap_microcents, policy.monthly_cap_microcents)
+        if app.state.budget is not None:
+            pre_check = await app.state.budget.reserve(
+                policy.virtual_key_id, vk_sha, 0, policy.daily_cap_microcents, policy.monthly_cap_microcents
+            )
+            if not pre_check.allowed:
+                status = 401 if pre_check.reason == "KEY_REVOKED" else 429
+                raise ProblemDetailError(status, pre_check.reason, "Request blocked by policy", f"Policy rejected: {pre_check.reason}")
+            cache_hit_rem = pre_check.remaining_microcents
+
+        # 3. Two-tier Semantic Cache lookup (after loop, revocation, & PII scrubbing)
+        cache_scope = None
+        cache_vec = None
+        if app.state.cache_manager is not None and policy.semantic_cache_enabled and x_brim_cache != "bypass":
+            hit, cache_scope, cache_vec = await app.state.cache_manager.lookup(
+                policy.tenant_id,
+                policy.virtual_key_id,
+                payload_out,
+                initial_model,
+                similarity_threshold=policy.cache_similarity_threshold,
+            )
+            if hit is not None:
+                hit_payload = json.loads(json.dumps(hit.response_payload))
+                if reverse_map and isinstance(hit_payload.get("choices"), list):
+                    for ch in hit_payload["choices"]:
+                        msg = ch.get("message")
+                        if isinstance(msg, dict) and isinstance(msg.get("content"), str):
+                            msg["content"] = rehydrate_pii(msg["content"], reverse_map)
+                saved = app.state.store.compute_cost_microcents(initial_model, hit.tokens_saved, 0)
+                app.state.store.usage_buffer.append(
+                    {
+                        "id": str(uuid.uuid4()),
+                        "tenant_id": str(policy.tenant_id),
+                        "virtual_key_id": str(policy.virtual_key_id),
+                        "provider": initial_provider,
+                        "model": initial_model,
+                        "cache_status": hit.cache_status,
+                        "prompt_tokens": 0,
+                        "completion_tokens": 0,
+                        "cost_microcents": 0,
+                        "saved_microcents": saved,
+                        "gateway_overhead_ms": int((time.perf_counter() - t0) * 1000),
+                    }
+                )
+                hit_headers = {
+                    "X-Brim-Cache-Status": hit.cache_status,
+                    "X-Brim-Provider-Used": f"{initial_provider}/{initial_model}",
+                    "X-Brim-Cost-Microcents": "0",
+                    "X-Brim-Budget-Remaining-Microcents": str(cache_hit_rem),
+                }
+                if payload_out.get("stream"):
+                    return StreamingResponse(stream_cached_sse(hit_payload), media_type="text/event-stream", headers=hit_headers)
+                return JSONResponse(status_code=200, content=hit_payload, headers=hit_headers)
+
+        if not candidates:
+            raise ProblemDetailError(503, "NO_HEALTHY_UPSTREAM", "All upstream providers unavailable", "Circuit breakers open.")
+
         prompt_tokens_est = count_tokens_safe(prompt_text)
-        est_cost = app.state.store.compute_cost_microcents(model, prompt_tokens_est, est_out_tokens)
+        est_cost = app.state.store.compute_cost_microcents(initial_model, prompt_tokens_est, est_out_tokens)
 
         decision: BudgetDecision | None = None
         if app.state.budget is not None:
@@ -195,41 +298,72 @@ def create_proxy_app(
                 status = 401 if decision.reason == "KEY_REVOKED" else 429
                 raise ProblemDetailError(status, decision.reason, "Request blocked by policy", f"Policy rejected: {decision.reason}")
 
-        if payload_out.get("stream"):
-            fwd_payload = prepare_streaming_payload(payload_out)
-            req = app.state.upstream.build_request(
-                "POST",
-                f"{base_url}/chat/completions",
-                json=fwd_payload,
-                headers={"Authorization": upstream_auth, "Content-Type": "application/json"},
-            )
-            try:
-                upstream_resp = await app.state.upstream.send(req, stream=True)
-            except httpx.HTTPError as exc:
-                await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
-                raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
+        static_zc_auth = upstream_auth if policy.custody_mode == "ZERO_CUSTODY" else None
 
+        if payload_out.get("stream"):
+            upstream_resp: httpx.Response | None = None
+            chosen_stream_route = candidates[0]
+            for idx, route in enumerate(candidates):
+                try:
+                    route_auth = _unwrap_route_auth(policy, route, static_zc_auth, app.state.store, app.state.unwrapper)
+                except ProblemDetailError:
+                    await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+                    raise
+                fwd_payload = prepare_streaming_payload({**payload_out, "model": route.model})
+                req = app.state.upstream.build_request(
+                    "POST",
+                    f"{route.base_url}/chat/completions",
+                    json=fwd_payload,
+                    headers={"Authorization": route_auth, "Content-Type": "application/json"},
+                )
+                has_next = idx < len(candidates) - 1
+                try:
+                    upstream_resp = await app.state.upstream.send(req, stream=True)
+                except httpx.HTTPError as exc:
+                    app.state.breakers.record_failure(route.target_id)
+                    if has_next and "timeout" in route.trigger_on:
+                        continue
+                    await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+                    raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
+
+                is_trigger = (upstream_resp.status_code == 429 and "429" in route.trigger_on) or (
+                    upstream_resp.status_code >= 500 and "5xx" in route.trigger_on
+                )
+                if upstream_resp.status_code == 429 or upstream_resp.status_code >= 500:
+                    app.state.breakers.record_failure(route.target_id)
+                    if has_next and is_trigger:
+                        await upstream_resp.aread()
+                        await upstream_resp.aclose()
+                        continue
+                else:
+                    app.state.breakers.record_success(route.target_id)
+                chosen_stream_route = route
+                break
+
+            assert upstream_resp is not None
+            s_model = chosen_stream_route.model
+            s_provider = chosen_stream_route.provider
             if upstream_resp.status_code >= 400:
                 await upstream_resp.aread()
                 await upstream_resp.aclose()
                 rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
                 return _safe_json_or_passthrough(
                     upstream_resp,
-                    {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)},
+                    {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{s_provider}/{s_model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)},
                 )
 
             overhead_ms = int((time.perf_counter() - t0) * 1000)
 
             async def _record_stream(in_tok: int, out_tok: int, _text: str) -> None:
-                cost = app.state.store.compute_cost_microcents(model, in_tok, out_tok)
+                cost = app.state.store.compute_cost_microcents(s_model, in_tok, out_tok)
                 await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
                 app.state.store.usage_buffer.append(
                     {
                         "id": str(uuid.uuid4()),
                         "tenant_id": str(policy.tenant_id),
                         "virtual_key_id": str(policy.virtual_key_id),
-                        "provider": provider,
-                        "model": model,
+                        "provider": s_provider,
+                        "model": s_model,
                         "cache_status": "MISS",
                         "prompt_tokens": in_tok,
                         "completion_tokens": out_tok,
@@ -242,19 +376,47 @@ def create_proxy_app(
                 tee_sse_stream(upstream_resp, prompt_tokens_est, _record_stream, reverse_map=reverse_map or None),
                 status_code=upstream_resp.status_code,
                 media_type="text/event-stream",
-                headers={"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}"},
+                headers={"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{s_provider}/{s_model}"},
             )
 
-        try:
-            resp = await app.state.upstream.post(
-                f"{base_url}/chat/completions",
-                json=payload_out,
-                headers={"Authorization": upstream_auth, "Content-Type": "application/json"},
-            )
-        except httpx.HTTPError as exc:
-            await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
-            raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
+        resp: httpx.Response | None = None
+        chosen_route = candidates[0]
+        for idx, route in enumerate(candidates):
+            try:
+                route_auth = _unwrap_route_auth(policy, route, static_zc_auth, app.state.store, app.state.unwrapper)
+            except ProblemDetailError:
+                await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+                raise
+            route_payload = {**payload_out, "model": route.model}
+            has_next = idx < len(candidates) - 1
+            try:
+                resp = await app.state.upstream.post(
+                    f"{route.base_url}/chat/completions",
+                    json=route_payload,
+                    headers={"Authorization": route_auth, "Content-Type": "application/json"},
+                )
+            except httpx.HTTPError as exc:
+                app.state.breakers.record_failure(route.target_id)
+                if has_next and "timeout" in route.trigger_on:
+                    continue
+                await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
+                raise ProblemDetailError(502, "UPSTREAM_ERROR", "Upstream request failed", "Upstream unreachable.") from exc
 
+            is_trigger = (resp.status_code == 429 and "429" in route.trigger_on) or (
+                resp.status_code >= 500 and "5xx" in route.trigger_on
+            )
+            if resp.status_code == 429 or resp.status_code >= 500:
+                app.state.breakers.record_failure(route.target_id)
+                if has_next and is_trigger:
+                    continue
+            else:
+                app.state.breakers.record_success(route.target_id)
+            chosen_route = route
+            break
+
+        assert resp is not None
+        model = chosen_route.model
+        provider = chosen_route.provider
         overhead_ms = int((time.perf_counter() - t0) * 1000)
         if resp.status_code >= 400:
             rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
@@ -269,17 +431,28 @@ def create_proxy_app(
             rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, 0)
             return _safe_json_or_passthrough(resp, {"X-Brim-Cache-Status": "MISS", "X-Brim-Provider-Used": f"{provider}/{model}", "X-Brim-Cost-Microcents": "0", "X-Brim-Budget-Remaining-Microcents": str(rem)})
 
-        if reverse_map and isinstance(data.get("choices"), list):
-            for ch in data["choices"]:
-                msg = ch.get("message")
-                if isinstance(msg, dict) and isinstance(msg.get("content"), str):
-                    msg["content"] = rehydrate_pii(msg["content"], reverse_map)
-
         usage = data.get("usage") or {}
         in_tok = int(usage.get("prompt_tokens", prompt_tokens_est))
         out_tok = int(usage.get("completion_tokens", 0))
         cost = app.state.store.compute_cost_microcents(model, in_tok, out_tok)
         remaining = await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
+
+        if app.state.cache_manager is not None and cache_scope is not None and x_brim_cache != "bypass":
+            scoped_store = {**cache_scope, "model": chosen_route.model}
+            await app.state.cache_manager.store(
+                policy.tenant_id,
+                policy.virtual_key_id,
+                scoped_store,
+                cache_vec,
+                data,
+                tokens_saved=in_tok + out_tok,
+            )
+
+        if reverse_map and isinstance(data.get("choices"), list):
+            for ch in data["choices"]:
+                msg = ch.get("message")
+                if isinstance(msg, dict) and isinstance(msg.get("content"), str):
+                    msg["content"] = rehydrate_pii(msg["content"], reverse_map)
 
         app.state.store.usage_buffer.append(
             {
