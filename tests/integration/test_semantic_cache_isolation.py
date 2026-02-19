@@ -104,3 +104,43 @@ async def test_two_tier_semantic_cache_scoping_rls_and_synthetic_sse() -> None:
 
             # 2. Tier-1 Exact HIT for Tenant 1 ($0 cost)
             r_exact = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "messages": [{"role": "system", "content": "Support bot"}, {"role": "user", "content": "How do I reset my password?"}]},
+                headers={"Authorization": f"Bearer {vk1_raw}", "X-Brim-Session-Id": "s2"},
+            )
+            assert r_exact.status_code == 200
+            assert r_exact.headers["X-Brim-Cache-Status"] == "HIT_EXACT"
+            assert r_exact.headers["X-Brim-Cost-Microcents"] == "0"
+
+            # 3. Tier-2 Semantic HIT on paraphrased prompt ($0 cost) + synthetic SSE replay
+            r_sem = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "stream": True, "messages": [{"role": "system", "content": "Support bot"}, {"role": "user", "content": "How can I reset my password?"}]},
+                headers={"Authorization": f"Bearer {vk1_raw}", "X-Brim-Session-Id": "s3"},
+            )
+            assert r_sem.status_code == 200
+            assert r_sem.headers["X-Brim-Cache-Status"] == "HIT_SEMANTIC"
+            sse_lines = [ln async for ln in r_sem.aiter_lines() if ln.startswith("data: ")]
+            assert sse_lines[-1] == "data: [DONE]"
+
+            # 3b. Unrelated prompt MUST MISS
+            r_unrel = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "messages": [{"role": "system", "content": "Support bot"}, {"role": "user", "content": "What is your enterprise SLA refund policy?"}]},
+                headers={"Authorization": f"Bearer {vk1_raw}", "X-Brim-Session-Id": "s3b"},
+            )
+            assert r_unrel.headers["X-Brim-Cache-Status"] == "MISS"
+
+            # 4. Different system_prompt MUST MISS
+            r_sys = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "messages": [{"role": "system", "content": "Billing bot"}, {"role": "user", "content": "How do I reset my password?"}]},
+                headers={"Authorization": f"Bearer {vk1_raw}", "X-Brim-Session-Id": "s4"},
+            )
+            assert r_sys.headers["X-Brim-Cache-Status"] == "MISS"
+
+            # 5. Cross-tenant isolation: Tenant 2 MUST MISS on identical prompt
+            r_t2 = await client.post(
+                "/v1/chat/completions",
+                json={"model": "mock-gpt-4o", "messages": [{"role": "system", "content": "Support bot"}, {"role": "user", "content": "How do I reset my password?"}]},
+                headers={"Authorization": f"Bearer {vk2_raw}"},
