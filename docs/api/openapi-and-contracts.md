@@ -56,4 +56,18 @@
 ### 2.4 Audit, Usage & Internal Service Endpoints
 - `GET /api/v1/usage/events?virtual_key_id=...&limit=50` & `GET /api/v1/usage/summary?group_by=virtual_key|model|day`
 - `GET /api/v1/audit-logs?cursor=...` — Returns per-tenant hash-chained audit records (`tenant_seq`, `prev_hash`, `entry_hash`).
-- `POST /internal/v1/worker/wakeup` & `POST /internal/v1/cron/tick` — Internal ACA ingress only (not public); verified via `X-Service-Signature: t=<unix>,n=<uuid>,sig=<hmac_sha256(secret, t + "." + n + "." + body)>` (`<=60s` skew, nonce checked in Redis).
+- `POST /internal/v1/worker/wakeup` & `POST /internal/v1/cron/tick` — Internal HTTP webhook bridge (for external Cron/ACA Scheduled Jobs); verified via `X-Service-Signature: t=<unix>,n=<uuid>,sig=<hmac_sha256(secret, t + "." + n + "." + body)>` (`<=60s` skew, nonce checked in Redis).
+
+---
+
+## 3. Internal gRPC Contracts (`proto/brim/v1/internal.proto`)
+
+All high-volume internal service-to-service communication uses **gRPC over HTTP/2 (`h2c` behind Traefik / ACA Envoy `transport: http2` L7 LB)** with Protobuf v3 binary framing, strict RPC deadlines (`2s`–`5s`), and an HMAC-SHA256 `grpc.aio.ServerInterceptor` validating `x-service-signature` metadata (`t=<unix>,n=<nonce>,sig=<hex>`, `<=60s` skew + Redis nonce check).
+
+```protobuf
+syntax = "proto3";
+package brim.v1;
+
+service TelemetryIngestService {
+  // Persistent client-stream from proxy-gateway / BYOC proxies to worker-cron
+  rpc StreamUsageEvents (stream UsageBatch) returns (IngestAck);
