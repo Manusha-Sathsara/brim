@@ -71,3 +71,33 @@ package brim.v1;
 service TelemetryIngestService {
   // Persistent client-stream from proxy-gateway / BYOC proxies to worker-cron
   rpc StreamUsageEvents (stream UsageBatch) returns (IngestAck);
+}
+
+service WorkerControlService {
+  rpc Wakeup (WakeupRequest) returns (Ack);
+  rpc CronTick (CronTickRequest) returns (CronTickResponse);
+}
+
+message UsageEvent {
+  string id = 1;
+  string tenant_id = 2;
+  string virtual_key_id = 3;
+  string provider = 4;
+  string model = 5;
+  string cache_status = 6;
+  string guardrail_action = 7;
+  int32 prompt_tokens = 8;
+  int32 completion_tokens = 9;
+  int64 cost_microcents = 10;
+  int64 saved_microcents = 11;
+  int32 gateway_overhead_ms = 12;
+  int64 created_at_unix_ms = 13;
+}
+
+message UsageBatch { repeated UsageEvent events = 1; }
+message IngestAck { int32 accepted_count = 1; int32 deduplicated_count = 2; }
+message WakeupRequest { string source = 1; string request_id = 2; }
+message Ack { bool ok = 1; }
+message CronTickRequest { string job_name = 1; bool force = 2; }
+message CronTickResponse { bool executed = 1; int64 fencing_token = 2; }
+```
