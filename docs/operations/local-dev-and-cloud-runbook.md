@@ -5,7 +5,7 @@
 ## 1. Local Stack (`docker compose up`)
 | Service | Image / Runtime | Port | RAM Budget | Role |
 | :--- | :--- | :--- | :--- | :--- |
-| `traefik` | `traefik:v3` | `80`, `8080` | `128 MB` | L7 LB across 2x `proxy-gateway`, health eviction |
+| `traefik` | `traefik:v3` | `80`, `8080`, `9091` (`h2c`) | `128 MB` | L7 LB across 2x `proxy-gateway` + `h2c` gRPC LB across `worker-cron` |
 | `proxy-gateway` (x2) | Python 3.12 / FastAPI | internal `:8000` | `512 MB` x2 | Hot proxy, Lua budget, loop breaker, ONNX cache, SSE tee |
 | `control-plane` | Python 3.12 / FastAPI | internal `:8001` | `384 MB` | Auth, Vault write, CI gate, RAG cost explainer |
 | `worker-cron` (x2) | Python 3.12 | internal | `384 MB` x2 | `SKIP LOCKED` billing rollups, RAG indexer, 4 cron jobs |
@@ -24,6 +24,7 @@
 3. **Replica Kill / Zero-Drop Failover:** Fire `k6` load at `/v1/chat/completions` -> `docker kill` 1 of 2 `proxy-gateway` replicas -> Traefik evicts failed node with `0` failed user requests.
 4. **Upstream Outage Failover:** Set `mock-llm` to return `429` -> circuit breaker opens after 3 failures and routes seamlessly to backup provider.
 5. **Cron Lease Split-Brain Test:** 2 `worker-cron` replicas tick simultaneously -> `cron_leases` fencing token permits exactly 1 run.
+6. **gRPC HTTP/2 Load-Balancing Test:** Stream 500 `UsageBatch` messages through Traefik `h2c` `:9091` -> verify RPCs distribute across both `worker-cron` replicas (no HTTP/2 connection pinning) and `IngestAck` returns exact deduplicated counts.
 
 ---
 
