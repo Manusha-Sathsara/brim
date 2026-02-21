@@ -6,7 +6,7 @@
 
 **Architecture:** 4 bounded services (`api-gateway` Traefik LB, `proxy-gateway` FastAPI hot data plane, `control-plane` FastAPI management/CI/RAG, `worker-cron` Python async rollups/cron) + Next.js Web UI, backed by PostgreSQL 16 + `pgvector 0.8+` (`FORCE RLS`, 16 hash partitions), Valkey/Upstash Redis (Lua budget + loop window + exact cache), and KMS/AES-256-GCM envelope encryption.
 
-**Tech Stack:** Python 3.12, FastAPI, Pydantic v2, `asyncpg`, Alembic, `pgvector`, `fastembed` (`bge-small-en-v1.5`), Redis/Valkey Lua, OpenTelemetry, Prometheus/Grafana/Tempo, Traefik v3, Next.js 15, Playwright, `k6`, Docker Compose, Azure Bicep.
+**Tech Stack:** Python 3.12, FastAPI (REST/SSE), gRPC (`grpc.aio` + Protobuf v3 internal RPCs), Pydantic v2, `asyncpg`, Alembic, `pgvector`, MongoDB, `fastembed` (`bge-small-en-v1.5`), Redis/Valkey Lua, OpenTelemetry, Prometheus/Grafana/Tempo, Traefik v3 (`h2c` + HTTP), Next.js 15, Playwright, `k6`, Docker Compose, Azure Bicep.
 
 **Spec:** [2025-12-27-brim-system-design.md](../specs/2025-12-27-brim-system-design.md)
 
@@ -39,5 +39,5 @@ Every task inside Phases 1–5 runs this compact loop to maximize quality while 
 | **Phase 1** | [phase-1-foundation-and-key-vault.md](phase-1-foundation-and-key-vault.md) | Dec 28, 2025 – Jan 24, 2026 | DB + RLS partitions, Auth/RBAC, 3-Mode Key Custody Vault (Flow 1 part 1) |
 | **Phase 2** | [phase-2-hot-proxy-budget-and-loop.md](phase-2-hot-proxy-budget-and-loop.md) | Jan 25 – Feb 18, 2026 | OpenAI `/v1` SSE proxy, Redis Lua budget, Loop Breaker, PII, Fail-Open SDK (Flow 1 & 3) |
 | **Phase 3** | [phase-3-semantic-cache-and-routing.md](phase-3-semantic-cache-and-routing.md) | Feb 19 – Mar 14, 2026 | 2-tier semantic cache, ONNX embeddings, Circuit Breaker & `mock-llm` failover (Flow 3) |
-| **Phase 4** | [phase-4-rag-explainer-cron-and-ci.md](phase-4-rag-explainer-cron-and-ci.md) | Mar 15 – Apr 7, 2026 | Async `SKIP LOCKED` billing, 4 Cron jobs, CI PR Cost Gate, RAG Explainer (Flow 2 & 4) |
-| **Phase 5** | [phase-5-dashboard-chaos-and-cloud.md](phase-5-dashboard-chaos-and-cloud.md) | Apr 8 – Apr 28, 2026 | Dark-slate Next.js Dashboard, Traefik LB, Grafana/Chaos tests, Free Cloud IaC (All Flows) |
+| **Phase 4** | [phase-4-rag-explainer-cron-and-ci.md](phase-4-rag-explainer-cron-and-ci.md) | Mar 15 – Apr 7, 2026 | gRPC Telemetry Streaming (`proto/brim/v1/internal.proto`), Async Billing, 4 Cron jobs, CI Gate, RAG Explainer (Flow 2 & 4) |
+| **Phase 5** | [phase-5-dashboard-chaos-and-cloud.md](phase-5-dashboard-chaos-and-cloud.md) | Apr 8 – Apr 28, 2026 | Dark-slate Next.js Dashboard, Traefik HTTP+`h2c` gRPC LB, Grafana/Chaos tests, Free Cloud IaC (All Flows) |
