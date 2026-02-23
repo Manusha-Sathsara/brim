@@ -60,6 +60,7 @@ flowchart TB
     PGW -->|"Unwrap DEK in RAM Only"| KMS
     PGW -->|"Tenant-Partitioned Semantic Cache (ONNX bge-small)"| PG
     PGW -->|"Circuit-Broken Stream / Fallback"| Upstream
+    PGW -.->|"gRPC Client-Stream (Protobuf Telemetry) via Traefik h2c LB"| WC
     PGW -.->|"Async Buffered Outbox / Non-Blocking Event"| PG
     CP -->|"ACID Policies, Vault Wrap, RAG Query"| PG
     CP -->|"Key Revocation PubSub"| Redis
