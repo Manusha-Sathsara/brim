@@ -12,7 +12,7 @@
 
 ### Task 5.2: Full Docker Compose, Traefik HTTP + `h2c` gRPC LB, Prometheus/Grafana/Tempo & Chaos Verification
 - **Files:** `docker-compose.yml`, `infra/traefik/{traefik.yml,dynamic.yml}`, `infra/observability/...`, `tests/chaos/{k6_failover.js,test_chaos_suite.py}`
-- **Steps:** Boot full stack -> run `k6` load + kill 1 `proxy-gateway` replica (`0` failed requests) + trigger loop storm (`429 LOOP_DETECTED`) + verify Grafana metrics & Tempo traces -> commit.
+- **Steps:** Boot full stack -> run `k6` load + kill 1 `proxy-gateway` replica (`0` failed requests) + verify Traefik `h2c` L7 gRPC load balancing distributes `UsageBatch` streams across `2x worker-cron` replicas (no HTTP/2 pinning) + trigger loop storm (`429 LOOP_DETECTED`) + verify Grafana metrics & Tempo traces -> commit.
 
 ### Task 5.3: Free-Tier Hybrid Cloud IaC (`infra/cloud/`) & GitHub Actions CI/CD
 - **Files:** `infra/cloud/azure/main.bicep` (ACA Consumption `minReplicas=0`, Scheduled Cron Job, Budget Alerts `\$10/\$25/\$50`), `.github/workflows/{ci.yml,brim-pr-cost-gate.yml}`, `infra/cloud/README-deploy.md`
