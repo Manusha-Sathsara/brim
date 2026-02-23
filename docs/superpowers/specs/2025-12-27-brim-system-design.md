@@ -63,6 +63,7 @@ flowchart TB
     PGW -.->|"gRPC Client-Stream (Protobuf Telemetry) via Traefik h2c LB"| WC
     PGW -.->|"Async Buffered Outbox / Non-Blocking Event"| PG
     CP -->|"ACID Policies, Vault Wrap, RAG Query"| PG
+    CP -->|"gRPC Unary (Wakeup / CronTick / HMAC Metadata)"| WC
     CP -->|"Key Revocation PubSub"| Redis
     WC -->|"SKIP LOCKED Rollups, Price Sync, RAG Chunking"| PG
     PGW -.->|"OTLP"| OTel
@@ -76,7 +77,8 @@ flowchart TB
 
 1. **`api-gateway` (Traefik v3 / Cloudflare + ACA Envoy):**
    - Routes `/v1/*` exclusively to `proxy-gateway` replicas (least-conn LB, `/health/ready` eviction).
-   - Routes `/api/v1/*` to `control-plane` and `/` to `web`; blocks `/internal/v1/*` from public internet.
+   - Routes `/api/v1/*` to `control-plane` and `/` to `web`; blocks `/internal/v1/*` and internal gRPC ports from public internet.
+   - Provides **L7 HTTP/2 (`h2c`) gRPC load balancing** across internal `worker-cron` / `control-plane` replicas so persistent HTTP/2 channels do not pin to a single pod.
    - Enforces edge payload caps (10 MB), strips spoofed `X-Internal-*` and `X-Tenant-*` headers (preserving `X-Upstream-Authorization` for `ZERO_CUSTODY`), injects `X-Request-Id`.
 2. **`proxy-gateway` (Hot-Path Data Plane — `<15 ms` Target Overhead):**
    - Resolves Virtual Key (`brm_vk_...` via `resolve_virtual_key_by_hash` cached 15s in RAM) OR `ZERO_CUSTODY` pass-through (`X-Upstream-Authorization` or `brm_zc_<policy>:<sk>`).
@@ -85,7 +87,7 @@ flowchart TB
    - **Cache-Safe PII Scrubber:** Deterministic per-tenant daily HMAC placeholders (`[EMAIL_a4c1]`) with in-request RAM reverse-map re-hydration.
    - **Two-Tier Semantic Cache:** Tier 1 exact SHA-256 hash in Redis (`<2 ms`); Tier 2 `bge-small-en-v1.5` (quantized ONNX CPU, ~8 ms) cosine lookup in tenant-partitioned `pgvector` (`>= 0.92`, scoped by `(tenant_id, virtual_key_id, model, system_prompt_sha256, temperature, top_p, tools_sha256, response_format_sha256, is_single_turn)`), synthetically streaming cached answers as SSE when `stream=true`.
    - **Complexity Router & Circuit-Broken Upstream Pool:** Routes per `routing_policy` (`primary`, `economy`, `fallbacks`); runs per-provider circuit breakers (`CLOSED -> OPEN -> HALF_OPEN` on 3 failures/timeouts) with automatic fallback; tees SSE chunks directly to client.
-   - **Async Usage Sink:** Buffers deterministic-UUID `usage_events` (`ON CONFLICT DO NOTHING`) in memory and flushes batches every 250 ms (or on `SIGTERM`) to Postgres without delaying the client stream.
+   - **Async Usage Sink:** Buffers deterministic-UUID `usage_events` (`ON CONFLICT DO NOTHING`) in memory and flushes batches every 250 ms (or on `SIGTERM`) via persistent **gRPC client-streaming (`TelemetryIngestService.StreamUsageEvents`)** (with direct Postgres outbox fallback) without delaying the client stream.
 3. **`control-plane` (Management, CI Gate & RAG Explainer):**
    - OIDC JWT + RBAC (`OWNER`, `ADMIN`, `FINOPS`, `DEVELOPER`, `AUDITOR`), Virtual Key issuance, Vault KEK wrapping (write-only—cannot unwrap).
    - **CI/CD Simulator (`POST /api/v1/ci/simulate`):** Replays/evaluates prompt traces in dry-run mode against baseline commit stats to block wasteful PRs before merge.
