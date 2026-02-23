@@ -38,8 +38,8 @@ flowchart TB
     subgraph Compute["4 Bounded Services"]
         Web["Brim Dashboard (Next.js)"]
         PGW["proxy-gateway (FastAPI Async Hot Path: Budget, Loop, Cache, Router, SSE Tee)"]
-        CP["control-plane (FastAPI: Auth, Vault Write, Policies, CI Gate, RAG Explainer)"]
-        WC["worker-cron (Python: Outbox Billing Rollup, RAG Indexer, Price Sync Cron)"]
+        CP["control-plane (FastAPI REST + Internal gRPC Client: Auth, Vault, CI, RAG)"]
+        WC["worker-cron (Python Async + gRPC Server: Usage Stream, Rollups, RAG, Cron)"]
     end
 
     subgraph Data["State & Telemetry"]
