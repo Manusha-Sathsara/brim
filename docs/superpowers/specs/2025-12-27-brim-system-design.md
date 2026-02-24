@@ -92,8 +92,9 @@ flowchart TB
    - OIDC JWT + RBAC (`OWNER`, `ADMIN`, `FINOPS`, `DEVELOPER`, `AUDITOR`), Virtual Key issuance, Vault KEK wrapping (write-only—cannot unwrap).
    - **CI/CD Simulator (`POST /api/v1/ci/simulate`):** Replays/evaluates prompt traces in dry-run mode against baseline commit stats to block wasteful PRs before merge.
    - **Citation-Backed RAG Cost Explainer:** Uses dedicated `BRIM_SYSTEM_LLM` config (isolated from tenant `vault_keys`) to answer engineering questions (*"Why did spend spike?"*) via hybrid search (dense + Postgres `tsvector` + RRF) over indexed billing anomaly summaries, architecture docs, and GitHub deploy notes—enforcing deterministic citation checks (`anomaly_id` / `rag_doc_chunk_id`) so zero fabricated root causes appear.
-4. **`worker-cron` (Async Rollups, RAG Indexer & Cron):**
-   - Consumes `outbox_events` (`claim_outbox_batch` `SECURITY DEFINER` `SKIP LOCKED` + `LISTEN/NOTIFY` locally / signed HTTP wakeup on cloud) to materialize hourly cost rollups, fire Slack/webhook budget alerts (80%/100%), and chunk/embed uploaded architecture docs & deploy notes.
+4. **`worker-cron` (Async Rollups, gRPC Telemetry Server, RAG Indexer & Cron):**
+   - Exposes internal **`grpc.aio` server (`:9091`, HTTP/2 `h2c` behind Traefik/ACA Envoy)** with HMAC interceptor (`x-service-signature`) handling `TelemetryIngestService.StreamUsageEvents` and `WorkerControlService` (`Wakeup`, `CronTick`).
+   - Consumes `outbox_events` (`claim_outbox_batch` `SECURITY DEFINER` `SKIP LOCKED` + `LISTEN/NOTIFY` locally / gRPC `Wakeup` on cloud) to materialize hourly cost rollups, fire Slack/webhook budget alerts (80%/100%), and chunk/embed uploaded architecture docs & deploy notes.
    - **4 Lease-Locked Distributed Cron Jobs (`cron_leases`):**
      1. `pricing-catalog-sync` (Daily): Syncs model input/output per-1M-token pricing tables (`*_microcents_per_1m`) with versioned effective timestamps.
      2. `budget-window-reconciler` (Every 5 min): Reconciles Redis real-time microcent counters with durable Postgres `usage_events` over closed intervals `>60s` old and resets expired daily/monthly windows.
