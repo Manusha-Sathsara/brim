@@ -24,3 +24,17 @@ def upgrade() -> None:
             deleted_count INT;
         BEGIN
             DELETE FROM semantic_cache_entries WHERE expires_at <= NOW();
+            GET DIAGNOSTICS deleted_count = ROW_COUNT;
+            RETURN deleted_count;
+        END;
+        $$
+        """,
+        "REVOKE ALL ON FUNCTION prune_expired_semantic_cache() FROM PUBLIC",
+        "GRANT EXECUTE ON FUNCTION prune_expired_semantic_cache() TO brim_app",
+    ]
+    for stmt in statements:
+        op.execute(stmt)
+
+
+def downgrade() -> None:
+    op.execute("DROP FUNCTION IF EXISTS prune_expired_semantic_cache() CASCADE")
