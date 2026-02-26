@@ -45,3 +45,19 @@ async def hybrid_retrieve_chunks(
             await session.execute(
                 text(
                     "SELECT id::text, source_type, source_ref, content FROM rag_doc_chunks "
+                    "WHERE tenant_id = :tid AND created_at >= NOW() - make_interval(hours => :hrs) "
+                    "ORDER BY embedding <=> CAST(:vec AS vector) ASC LIMIT 15"
+                ),
+                {"tid": str(tenant_id), "vec": vec_lit, "hrs": time_window_hours},
+            )
+        ).mappings().all()
+
+        sparse = (
+            await session.execute(
+                text(
+                    "SELECT id::text, source_type, source_ref, content FROM rag_doc_chunks "
+                    "WHERE tenant_id = :tid AND created_at >= NOW() - make_interval(hours => :hrs) "
+                    "  AND tsv @@ plainto_tsquery('english', :q) "
+                    "ORDER BY ts_rank(tsv, plainto_tsquery('english', :q)) DESC LIMIT 15"
+                ),
+                {"tid": str(tenant_id), "q": query, "hrs": time_window_hours},
