@@ -32,3 +32,17 @@ async def simulate_pr_cost(
     sig_counts = Counter((t.session_id, t.prompt.strip()) for t in body.candidate_traces)
     loops_detected = sum(1 for cnt in sig_counts.values() if cnt >= 3)
 
+    failed = delta_pct > body.max_token_growth_pct or loops_detected > 0
+    status = "FAIL" if failed else "PASS"
+    comment = (
+        f"Brim PR Cost Gate **{status}**: avg tokens/run `{avg_cand:.0f}` "
+        f"(`{delta_pct:+.1f}%` vs baseline `{body.baseline_avg_tokens:.0f}`), "
+        f"loop patterns detected: `{loops_detected}`."
+    )
+    return {
+        "status": status,
+        "avg_candidate_tokens": avg_cand,
+        "token_delta_pct": delta_pct,
+        "loops_detected": loops_detected,
+        "pr_comment": comment,
+    }
