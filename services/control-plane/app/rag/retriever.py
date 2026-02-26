@@ -30,3 +30,18 @@ async def index_rag_chunk(
         return str(row[0])
 
 
+async def hybrid_retrieve_chunks(
+    session_factory: async_sessionmaker[AsyncSession],
+    tenant_id: UUID,
+    query: str,
+    query_vec: list[float],
+    top_k: int = 5,
+    time_window_hours: int = 24,
+) -> list[dict[str, Any]]:
+    """Hybrid dense vector + Postgres tsvector FTS merged with Reciprocal Rank Fusion (k=60)."""
+    vec_lit = "[" + ",".join(f"{x:.6f}" for x in query_vec) + "]"
+    async with tenant_scoped_session(session_factory, tenant_id) as session:
+        dense = (
+            await session.execute(
+                text(
+                    "SELECT id::text, source_type, source_ref, content FROM rag_doc_chunks "
