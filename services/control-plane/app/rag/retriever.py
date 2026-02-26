@@ -61,3 +61,19 @@ async def hybrid_retrieve_chunks(
                     "ORDER BY ts_rank(tsv, plainto_tsquery('english', :q)) DESC LIMIT 15"
                 ),
                 {"tid": str(tenant_id), "q": query, "hrs": time_window_hours},
+            )
+        ).mappings().all()
+
+    scores: dict[str, float] = {}
+    items: dict[str, dict[str, Any]] = {}
+    for rank, row in enumerate(dense, start=1):
+        cid = row["id"]
+        scores[cid] = scores.get(cid, 0.0) + 1.0 / (60.0 + rank)
+        items[cid] = dict(row)
+    for rank, row in enumerate(sparse, start=1):
+        cid = row["id"]
+        scores[cid] = scores.get(cid, 0.0) + 1.0 / (60.0 + rank)
+        items[cid] = dict(row)
+
+    ordered = sorted(items.values(), key=lambda c: scores[c["id"]], reverse=True)
+    return ordered[:top_k]
