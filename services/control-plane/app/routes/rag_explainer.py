@@ -74,3 +74,29 @@ async def upload_rag_doc(
     save_idempotency(store, tid, "upload_rag_doc", idempotency_key, req_hash, 201, resp)
     return resp
 
+
+@router.post("/investigate")
+async def investigate_cost_spike(
+    body: InvestigateRequest,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> dict[str, Any]:
+    if request.app.state.pg_session_factory is None:
+        raise ProblemDetailError(503, "DB_UNCONFIGURED", "Database unavailable", "RAG store requires Postgres.")
+
+    q_vec = await request.app.state.embedder.embed(body.question)
+    chunks = await hybrid_retrieve_chunks(
+        request.app.state.pg_session_factory,
+        principal.tenant_id,  # type: ignore[arg-type]
+        body.question,
+        q_vec,
+        top_k=5,
+        time_window_hours=body.time_window_hours,
+    )
+    if not chunks:
+        return {"status": "INSUFFICIENT_TELEMETRY", "answer": "Insufficient verified telemetry.", "citations": []}
+
+    isolated = build_isolated_prompt(body.question, chunks)
+    llm_fn = request.app.state.system_llm_fn or _default_system_llm
+    raw = await llm_fn(isolated, chunks)
+    return verify_citations(raw, chunks)
