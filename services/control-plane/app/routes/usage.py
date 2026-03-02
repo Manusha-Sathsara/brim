@@ -86,3 +86,40 @@ async def usage_summary(
         return {"rollups": []}
 
     if group_by is None:
+        cursor = (
+            request.app.state.mongo_db["usage_rollups_hourly"]
+            .find({"tenant_id": tid}, {"_id": 0})
+            .sort("hour_bucket", -1)
+            .limit(200)
+        )
+        rows = []
+        async for doc in cursor:
+            doc["hour_bucket"] = doc["hour_bucket"].isoformat()
+            rows.append(doc)
+        return {"rollups": rows}
+
+    group_expr: Any = (
+        "$virtual_key_id"
+        if group_by == "virtual_key"
+        else ("$model" if group_by == "model" else {"$dateToString": {"format": "%Y-%m-%d", "date": "$hour_bucket"}})
+    )
+    pipeline = [
+        {"$match": {"tenant_id": tid}},
+        {
+            "$group": {
+                "_id": group_expr,
+                "request_count": {"$sum": "$request_count"},
+                "cache_hit_count": {"$sum": "$cache_hit_count"},
+                "total_cost_microcents": {"$sum": "$total_cost_microcents"},
+                "total_saved_microcents": {"$sum": "$total_saved_microcents"},
+            }
+        },
+        {"$sort": {"total_cost_microcents": -1}},
+        {"$limit": 200},
+    ]
+    rows = []
+    cursor = await request.app.state.mongo_db["usage_rollups_hourly"].aggregate(pipeline)
+    async for doc in cursor:
+        doc["group"] = doc.pop("_id")
+        rows.append(doc)
+    return {"rollups": rows}
