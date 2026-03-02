@@ -53,3 +53,24 @@ async def ingest_byoc_usage(
     save_idempotency(store, tid, "byoc_usage", idempotency_key, req_hash, 202, resp)
     return resp
 
+
+@router.get("/usage/events")
+async def list_usage_events(
+    request: Request,
+    virtual_key_id: str | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> dict[str, list[dict[str, Any]]]:
+    tid = str(principal.tenant_id)
+    if request.app.state.mongo_db is None:
+        return {"events": []}
+    filt: dict[str, Any] = {"tenant_id": tid}
+    if virtual_key_id:
+        filt["virtual_key_id"] = virtual_key_id
+    cursor = request.app.state.mongo_db["usage_events"].find(filt).sort("created_at", -1).limit(limit)
+    rows = []
+    async for doc in cursor:
+        doc["created_at"] = doc["created_at"].isoformat()
+        rows.append(doc)
+    return {"events": rows}
+
