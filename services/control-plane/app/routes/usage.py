@@ -74,3 +74,15 @@ async def list_usage_events(
         rows.append(doc)
     return {"events": rows}
 
+
+@router.get("/usage/summary")
+async def usage_summary(
+    request: Request,
+    group_by: Literal["virtual_key", "model", "day"] | None = Query(default=None),
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> dict[str, list[dict[str, Any]]]:
+    tid = str(principal.tenant_id)
+    if request.app.state.mongo_db is None:
+        return {"rollups": []}
+
+    if group_by is None:
