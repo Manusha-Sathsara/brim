@@ -60,3 +60,16 @@ class UsageSink:
             for ev in batch_items
         ]
 
+        async def _batch_iter():
+            yield internal_pb2.UsageBatch(events=events)
+
+        stub = self._get_stub()
+        ack = await stub.StreamUsageEvents(
+            _batch_iter(),
+            metadata=sign_grpc_metadata(self._secret, method=_STREAM_METHOD),
+            timeout=5.0,
+        )
+        for _ in range(len(batch_items)):
+            if self._buffer:
+                self._buffer.popleft()
+        return ack
