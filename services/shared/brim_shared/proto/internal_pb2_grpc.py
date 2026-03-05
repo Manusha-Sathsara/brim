@@ -55,3 +55,125 @@ class TelemetryIngestServiceServicer:
 def add_TelemetryIngestServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'StreamUsageEvents': grpc.stream_unary_rpc_method_handler(
+                    servicer.StreamUsageEvents,
+                    request_deserializer=internal__pb2.UsageBatch.FromString,
+                    response_serializer=internal__pb2.IngestAck.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'brim.v1.TelemetryIngestService', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('brim.v1.TelemetryIngestService', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class TelemetryIngestService:
+    """Missing associated documentation comment in .proto file."""
+
+    @staticmethod
+    def StreamUsageEvents(request_iterator,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.stream_unary(
+            request_iterator,
+            target,
+            '/brim.v1.TelemetryIngestService/StreamUsageEvents',
+            internal__pb2.UsageBatch.SerializeToString,
+            internal__pb2.IngestAck.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+
+class WorkerControlServiceStub:
+    """Missing associated documentation comment in .proto file."""
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.Wakeup = channel.unary_unary(
+                '/brim.v1.WorkerControlService/Wakeup',
+                request_serializer=internal__pb2.WakeupRequest.SerializeToString,
+                response_deserializer=internal__pb2.Ack.FromString,
+                _registered_method=True)
+        self.CronTick = channel.unary_unary(
+                '/brim.v1.WorkerControlService/CronTick',
+                request_serializer=internal__pb2.CronTickRequest.SerializeToString,
+                response_deserializer=internal__pb2.CronTickResponse.FromString,
+                _registered_method=True)
+
+
+class WorkerControlServiceServicer:
+    """Missing associated documentation comment in .proto file."""
+
+    def Wakeup(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CronTick(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_WorkerControlServiceServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'Wakeup': grpc.unary_unary_rpc_method_handler(
+                    servicer.Wakeup,
+                    request_deserializer=internal__pb2.WakeupRequest.FromString,
+                    response_serializer=internal__pb2.Ack.SerializeToString,
+            ),
+            'CronTick': grpc.unary_unary_rpc_method_handler(
+                    servicer.CronTick,
+                    request_deserializer=internal__pb2.CronTickRequest.FromString,
+                    response_serializer=internal__pb2.CronTickResponse.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'brim.v1.WorkerControlService', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('brim.v1.WorkerControlService', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class WorkerControlService:
+    """Missing associated documentation comment in .proto file."""
+
+    @staticmethod
+    def Wakeup(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/brim.v1.WorkerControlService/Wakeup',
+            internal__pb2.WakeupRequest.SerializeToString,
+            internal__pb2.Ack.FromString,
+            options,
+            channel_credentials,
