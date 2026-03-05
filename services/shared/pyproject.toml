@@ -11,6 +11,8 @@ dependencies = [
     "pyjwt>=2.10.0",
     "redis>=5.2.0",
     "prometheus-client>=0.21.0",
+    "grpcio>=1.70.0",
+    "pymongo>=4.11.0",
 ]
 
 [build-system]
