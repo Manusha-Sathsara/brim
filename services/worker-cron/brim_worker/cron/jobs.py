@@ -57,3 +57,17 @@ async def run_cron_job(
         if mongo_db is not None:
             await mongo_db["usage_rollups_hourly"].estimated_document_count()
 
+    await mark_cron_success(pg_sm, job_name, token)
+    return {"executed": True, "fencing_token": token}
+
+
+async def run_all_cron_jobs_once(
+    pg_sm: async_sessionmaker[AsyncSession],
+    mongo_db: Any,
+    holder_id: str,
+    ttl_s: int = 60,
+) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for j in sorted(ALLOWED_CRON_JOBS):
+        out[j] = await run_cron_job(j, pg_sm, mongo_db, holder_id=holder_id, ttl_s=ttl_s)
+    return out
