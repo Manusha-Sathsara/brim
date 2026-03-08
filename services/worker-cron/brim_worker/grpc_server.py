@@ -69,3 +69,29 @@ class WorkerControlServicer(internal_pb2_grpc.WorkerControlServiceServicer):
     async def CronTick(
         self,
         request: internal_pb2.CronTickRequest,
+        context: grpc.aio.ServicerContext,
+    ) -> internal_pb2.CronTickResponse:
+        if self._cron_runner is not None:
+            executed, token = await self._cron_runner(request.job_name, request.force)
+            return internal_pb2.CronTickResponse(executed=executed, fencing_token=token)
+        return internal_pb2.CronTickResponse(executed=False, fencing_token=0)
+
+
+async def serve_grpc_in_process(
+    mongo_db: Any,
+    pg_session_factory: async_sessionmaker[AsyncSession] | None,
+    internal_secret: str,
+    cron_runner: Any = None,
+    outbox_handlers: dict[str, OutboxHandler] | None = None,
+    redis_client: Any = None,
+    bind_addr: str = "127.0.0.1:0",
+) -> tuple[grpc.aio.Server, int]:
+    await ensure_mongo_indexes(mongo_db)
+    server = grpc.aio.server(interceptors=[HmacServerInterceptor(internal_secret, redis_client=redis_client)])
+    internal_pb2_grpc.add_TelemetryIngestServiceServicer_to_server(TelemetryIngestServicer(mongo_db), server)
+    internal_pb2_grpc.add_WorkerControlServiceServicer_to_server(
+        WorkerControlServicer(pg_session_factory, cron_runner, outbox_handlers), server
+    )
+    port = server.add_insecure_port(bind_addr)
+    await server.start()
+    return server, port
