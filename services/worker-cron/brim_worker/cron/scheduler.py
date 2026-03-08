@@ -30,3 +30,16 @@ async def acquire_cron_lease(
             ).first()
             return int(row[0]) if row else None
 
+
+async def mark_cron_success(
+    session_factory: async_sessionmaker[AsyncSession],
+    job_name: str,
+    fencing_token: int,
+) -> None:
+    """Record last_success_at while preserving lease_expires_at so fast jobs cannot re-run on the same tick."""
+    async with session_factory() as s:
+        async with s.begin():
+            await s.execute(
+                text("UPDATE cron_leases SET last_success_at = NOW() WHERE job_name = :jn AND fencing_token = :tok"),
+                {"jn": job_name, "tok": fencing_token},
+            )
