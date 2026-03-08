@@ -16,3 +16,9 @@ async def ensure_mongo_indexes(mongo_db: Any) -> None:
         unique=True,
     )
 
+
+async def ingest_usage_events(mongo_db: Any, events: list[dict[str, Any]]) -> tuple[int, int]:
+    """Idempotently persist usage events (`_id = f'{tenant_id}:{event.id}'`) and roll up newly accepted events hourly."""
+    if not events:
+        return 0, 0
+
