@@ -42,3 +42,45 @@ async def test_grpc_usage_streaming_dedup_mongo_and_byoc_usage() -> None:
     pg_sm = make_sessionmaker(pg_eng)
     secret = "internal-grpc-secret"
 
+    server, port = await serve_grpc_in_process(mongo_db=db, pg_session_factory=pg_sm, internal_secret=secret)
+    try:
+        channel = grpc.aio.insecure_channel(f"127.0.0.1:{port}")
+        # 1. Missing/tampered HMAC metadata rejected with UNAUTHENTICATED
+        from brim_shared.proto import internal_pb2, internal_pb2_grpc
+
+        stub = internal_pb2_grpc.WorkerControlServiceStub(channel)
+        with pytest.raises(grpc.aio.AioRpcError) as exc:
+            await stub.Wakeup(internal_pb2.WakeupRequest(source="test", request_id="r1"))
+        assert exc.value.code() == grpc.StatusCode.UNAUTHENTICATED
+
+        # 2. Valid HMAC client-stream via UsageSink flushes + deduplicates cleanly into MongoDB
+        t_id = str(uuid.uuid4())
+        vk_id = str(uuid.uuid4())
+        ev_id = str(uuid.uuid4())
+        sink = UsageSink(grpc_target=f"127.0.0.1:{port}", internal_secret=secret)
+        ev = {
+            "id": ev_id,
+            "tenant_id": t_id,
+            "virtual_key_id": vk_id,
+            "provider": "mock",
+            "model": "mock-gpt-4o",
+            "cache_status": "MISS",
+            "guardrail_action": "ALLOWED",
+            "prompt_tokens": 20,
+            "completion_tokens": 10,
+            "cost_microcents": 4000,
+            "saved_microcents": 0,
+            "gateway_overhead_ms": 8,
+            "created_at_unix_ms": int(time.time() * 1000),
+        }
+        sink.enqueue(ev)
+        sink.enqueue(ev)  # duplicate ID in same stream -> must be deduplicated!
+        ack = await sink.flush_now()
+        assert ack.accepted_count == 1
+        assert ack.deduplicated_count == 1
+
+        stored = await db["usage_events"].find_one({"_id": f"{t_id}:{ev_id}"})
+        assert stored is not None
+        assert stored["cost_microcents"] == 4000
+
+        # 2b. Cross-tenant same event_id MUST NOT collide or drop Tenant B's telemetry
