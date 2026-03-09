@@ -84,3 +84,19 @@ async def test_grpc_usage_streaming_dedup_mongo_and_byoc_usage() -> None:
         assert stored["cost_microcents"] == 4000
 
         # 2b. Cross-tenant same event_id MUST NOT collide or drop Tenant B's telemetry
+        t2_id = str(uuid.uuid4())
+        sink.enqueue({**ev, "tenant_id": t2_id})
+        ack2 = await sink.flush_now()
+        assert ack2.accepted_count == 1
+        assert await db["usage_events"].find_one({"_id": f"{t2_id}:{ev_id}"}) is not None
+        await sink.aclose()
+
+        # 3. Wakeup RPC with valid method-bound HMAC succeeds; replaying same metadata MUST fail UNAUTHENTICATED
+        meta = sign_grpc_metadata(secret, method="/brim.v1.WorkerControlService/Wakeup")
+        w_ack = await stub.Wakeup(internal_pb2.WakeupRequest(source="ci", request_id="r2"), metadata=meta)
+        assert w_ack.ok is True
+        with pytest.raises(grpc.aio.AioRpcError) as replay_exc:
+            await stub.Wakeup(internal_pb2.WakeupRequest(source="ci", request_id="r2"), metadata=meta)
+        assert replay_exc.value.code() == grpc.StatusCode.UNAUTHENTICATED
+        await channel.close()
+
