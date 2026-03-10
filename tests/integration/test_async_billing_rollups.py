@@ -100,3 +100,29 @@ async def test_grpc_usage_streaming_dedup_mongo_and_byoc_usage() -> None:
         assert replay_exc.value.code() == grpc.StatusCode.UNAUTHENTICATED
         await channel.close()
 
+        # 4. Control-plane BYOC usage ingest + GET /api/v1/usage/events
+        priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pub_pem = priv.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        cp_app = create_app(app_env="local", dev_auth_enabled=True, kek_pub_pem=pub_pem, mongo_db=db)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=cp_app), base_url="http://cp") as cp:
+            tok = (await cp.post("/dev/token", json={"email": "fin@acme.io", "role": "ADMIN"})).json()["access_token"]
+            tid = (
+                await cp.post(
+                    "/api/v1/tenants",
+                    json={"slug": f"byoc-{uuid.uuid4().hex[:5]}", "name": "BYOC Org", "custody_mode": "BYOC_SELF_HOSTED"},
+                    headers={"Authorization": f"Bearer {tok}", "Idempotency-Key": str(uuid.uuid4())},
+                )
+            ).json()["id"]
+            t_tok = (
+                await cp.post("/dev/token", json={"email": "fin@acme.io", "role": "ADMIN", "tenant_id": tid})
+            ).json()["access_token"]
+
+            byoc_ev_id = str(uuid.uuid4())
+            r_byoc = await cp.post(
+                "/api/v1/byoc/usage",
+                json={"events": [{**ev, "id": byoc_ev_id, "tenant_id": tid}]},
+                headers={"Authorization": f"Bearer {t_tok}", "Idempotency-Key": str(uuid.uuid4())},
+            )
+            assert r_byoc.status_code == 202
+            assert r_byoc.json()["accepted"] == 1
+
