@@ -126,3 +126,16 @@ async def test_grpc_usage_streaming_dedup_mongo_and_byoc_usage() -> None:
             assert r_byoc.status_code == 202
             assert r_byoc.json()["accepted"] == 1
 
+            r_list = await cp.get("/api/v1/usage/events", headers={"Authorization": f"Bearer {t_tok}"})
+            assert r_list.status_code == 200
+            assert any(item["event_id"] == byoc_ev_id for item in r_list.json()["events"])
+
+            r_sum = await cp.get("/api/v1/usage/summary?group_by=model", headers={"Authorization": f"Bearer {t_tok}"})
+            assert r_sum.status_code == 200
+            assert r_sum.json()["rollups"][0]["group"] == "mock-gpt-4o"
+            assert r_sum.json()["rollups"][0]["total_cost_microcents"] == 4000
+    finally:
+        await server.stop(0)
+        await pg_eng.dispose()
+        await mongo.drop_database(db.name)
+        await mongo.close()
