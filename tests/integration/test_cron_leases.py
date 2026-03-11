@@ -16,3 +16,29 @@ APP_URL = os.environ.get("BRIM_PG_APP_URL", "postgresql+asyncpg://brim_app:brim_
 MONGO_URL = os.environ.get("BRIM_MONGO_URL", "mongodb://127.0.0.1:27018")
 
 
+async def _pg_available() -> bool:
+    eng = make_async_engine(ADMIN_URL)
+    try:
+        async with eng.connect() as c:
+            await c.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+    finally:
+        await eng.dispose()
+
+
+@pytest.mark.asyncio
+async def test_distributed_cron_lease_prevents_split_brain_and_runs_jobs() -> None:
+    if not await _pg_available():
+        pytest.skip("Postgres not reachable")
+
+    eng = make_async_engine(ADMIN_URL)
+    sm = make_sessionmaker(eng)
+    mongo = AsyncMongoClient(MONGO_URL)
+    db = mongo["brim_cron_test_" + uuid.uuid4().hex[:6]]
+    job_name = f"test-lease-{uuid.uuid4().hex[:8]}"
+    try:
+        # 2 concurrent worker replicas race for the exact same cron lease -> strictly 1 winner!
+        r1, r2 = await asyncio.gather(
+            acquire_cron_lease(sm, job_name, holder_id="worker-a", ttl_s=30),
