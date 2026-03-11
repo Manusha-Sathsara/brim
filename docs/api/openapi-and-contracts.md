@@ -56,4 +56,48 @@
 ### 2.4 Audit, Usage & Internal Service Endpoints
 - `GET /api/v1/usage/events?virtual_key_id=...&limit=50` & `GET /api/v1/usage/summary?group_by=virtual_key|model|day`
 - `GET /api/v1/audit-logs?cursor=...` — Returns per-tenant hash-chained audit records (`tenant_seq`, `prev_hash`, `entry_hash`).
-- `POST /internal/v1/worker/wakeup` & `POST /internal/v1/cron/tick` — Internal ACA ingress only (not public); verified via `X-Service-Signature: t=<unix>,n=<uuid>,sig=<hmac_sha256(secret, t + "." + n + "." + body)>` (`<=60s` skew, nonce checked in Redis).
+- `POST /internal/v1/worker/wakeup` & `POST /internal/v1/cron/tick` — Internal HTTP webhook bridge (for external Cron/ACA Scheduled Jobs); verified via `X-Service-Signature: t=<unix>,n=<uuid>,sig=<hmac_sha256(secret, t + "." + n + "." + body)>` (`<=60s` skew, nonce checked in Redis).
+
+---
+
+## 3. Internal gRPC Contracts (`proto/brim/v1/internal.proto`)
+
+All high-volume internal service-to-service communication uses **gRPC over HTTP/2 (`h2c` behind Traefik / ACA Envoy `transport: http2` L7 LB)** with Protobuf v3 binary framing, strict RPC deadlines (`2s`–`5s`), and an HMAC-SHA256 `grpc.aio.ServerInterceptor` validating `x-service-signature` metadata (`t=<unix>,n=<nonce>,sig=<hex>`, `<=60s` skew + Redis nonce check).
+
+```protobuf
+syntax = "proto3";
+package brim.v1;
+
+service TelemetryIngestService {
+  // Persistent client-stream from proxy-gateway / BYOC proxies to worker-cron
+  rpc StreamUsageEvents (stream UsageBatch) returns (IngestAck);
+}
+
+service WorkerControlService {
+  rpc Wakeup (WakeupRequest) returns (Ack);
+  rpc CronTick (CronTickRequest) returns (CronTickResponse);
+}
+
+message UsageEvent {
+  string id = 1;
+  string tenant_id = 2;
+  string virtual_key_id = 3;
+  string provider = 4;
+  string model = 5;
+  string cache_status = 6;
+  string guardrail_action = 7;
+  int32 prompt_tokens = 8;
+  int32 completion_tokens = 9;
+  int64 cost_microcents = 10;
+  int64 saved_microcents = 11;
+  int32 gateway_overhead_ms = 12;
+  int64 created_at_unix_ms = 13;
+}
+
+message UsageBatch { repeated UsageEvent events = 1; }
+message IngestAck { int32 accepted_count = 1; int32 deduplicated_count = 2; }
+message WakeupRequest { string source = 1; string request_id = 2; }
+message Ack { bool ok = 1; }
+message CronTickRequest { string job_name = 1; bool force = 2; }
+message CronTickResponse { bool executed = 1; int64 fencing_token = 2; }
+```
