@@ -10,6 +10,9 @@ __pycache__/
 .venv/
 node_modules/
 .next/
+playwright-report/
+test-results/
+apps/web/next-env.d.ts
 dist/
 *.pem
 !infra/dev/*.example.pem
