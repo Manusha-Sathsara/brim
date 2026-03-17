@@ -62,3 +62,19 @@ export function TelemetryFeed({ events, onRefresh }: TelemetryFeedProps) {
                     <td className="py-2 pr-3 text-right font-mono-tabular text-[#94A3B8]">
                       {ev.prompt_tokens + ev.completion_tokens}
                     </td>
+                    <td className="py-2 pr-3 text-right font-mono-tabular text-[#F1F5F9]">
+                      {formatMicrocentsUsd(ev.cost_microcents)}
+                    </td>
+                    <td className="py-2 text-right font-mono-tabular text-[#94A3B8]">
+                      {ev.gateway_overhead_ms} ms
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
