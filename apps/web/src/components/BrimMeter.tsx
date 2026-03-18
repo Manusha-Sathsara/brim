@@ -1,0 +1,101 @@
+import { formatMicrocentsUsd, UsageEventItem, VirtualKeySummary } from "@/lib/brimApi";
+
+interface BrimMeterProps {
+  virtualKeys: VirtualKeySummary[];
+  events: UsageEventItem[];
+  onRevoke: (vkId: string) => void;
+}
+
+export function BrimMeter({ virtualKeys, events, onRevoke }: BrimMeterProps) {
+  return (
+    <section
+      data-testid="brim-meter-list"
+      className="rounded-lg border border-[#243040] bg-[#121821] p-5"
+    >
+      <div className="flex items-center justify-between border-b border-[#243040] pb-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[#F1F5F9]">Brim Meter — Virtual Key Caps</h2>
+          <p className="text-xs text-[#94A3B8]">
+            Atomic Redis Lua reservation gauges (80% amber warning, 100% hard stop)
+          </p>
+        </div>
+        <span className="font-mono-tabular text-xs text-[#94A3B8]">
+          {virtualKeys.length} {virtualKeys.length === 1 ? "key" : "keys"}
+        </span>
+      </div>
+
+      {virtualKeys.length === 0 ? (
+        <p className="mt-4 text-xs text-[#94A3B8]">
+          No virtual keys minted yet. Complete Step 3 below to arm a budget gauge.
+        </p>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {virtualKeys.map((vk) => {
+            const spentMicro = events
+              .filter((ev) => ev.virtual_key_id === vk.id)
+              .reduce((acc, ev) => acc + (ev.cost_microcents || 0), 0);
+            const pct =
+              vk.daily_cap_microcents > 0
+                ? Math.min(100, Math.round((spentMicro / vk.daily_cap_microcents) * 100))
+                : 0;
+
+            const barColor = vk.is_revoked || pct >= 100
+              ? "bg-[#EF4444]"
+              : pct >= 80
+                ? "bg-[#F59E0B]"
+                : "bg-[#10B981]";
+
+            return (
+              <div key={vk.id} className="rounded border border-[#243040] bg-[#0B0F14] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-[#F1F5F9]">{vk.name}</span>
+                    <code className="rounded bg-[#1A222E] px-1.5 py-0.5 font-mono-tabular text-[11px] text-[#94A3B8]">
+                      {vk.key_prefix}…
+                    </code>
+                    {vk.is_revoked && (
+                      <span className="rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#EF4444]">
+                        REVOKED
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono-tabular text-xs text-[#F1F5F9]">
+                      {formatMicrocentsUsd(spentMicro)} / {formatMicrocentsUsd(vk.daily_cap_microcents)}
+                    </span>
+                    {!vk.is_revoked && (
+                      <button
+                        type="button"
+                        onClick={() => onRevoke(vk.id)}
+                        className="rounded border border-[#243040] bg-[#1A222E] px-2 py-1 text-xs text-[#94A3B8] hover:border-[#EF4444] hover:text-[#EF4444]"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#1A222E]">
+                  <div
+                    className={`h-full transition-all ${barColor}`}
+                    style={{ width: `${Math.max(pct, 3)}%` }}
+                  />
+                </div>
+
+                <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[#94A3B8]">
+                  <span className="font-mono-tabular">
+                    Loop Breaker: {vk.loop_max_repeats} calls / {vk.loop_window_seconds}s
+                  </span>
+                  <span>
+                    Semantic Cache: {vk.semantic_cache_enabled ? "ON (≥0.92)" : "OFF"}
+                  </span>
+                  <span>Fail-Open: {vk.fail_open_recommended ? "ON" : "OFF"}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

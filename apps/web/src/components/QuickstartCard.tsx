@@ -1,0 +1,86 @@
+"use client";
+
+import { useState } from "react";
+import { CustodyMode } from "@/lib/brimApi";
+
+interface QuickstartCardProps {
+  virtualKey: string;
+  custodyMode: CustodyMode;
+  proxyBaseUrl: string;
+}
+
+type Lang = "Python" | "TypeScript" | "curl";
+
+export function QuickstartCard({ virtualKey, custodyMode, proxyBaseUrl }: QuickstartCardProps) {
+  const [lang, setLang] = useState<Lang>("Python");
+  const [copied, setCopied] = useState(false);
+
+  const effectiveKey =
+    custodyMode === "ZERO_CUSTODY"
+      ? "brm_zc_pass_through"
+      : virtualKey || "brm_vk_create_key_first";
+
+  const extraZeroCustodyPython =
+    custodyMode === "ZERO_CUSTODY"
+      ? '    default_headers={"X-Upstream-Authorization": "Bearer sk-your-key"},\n'
+      : "";
+
+  const snippets: Record<Lang, string> = {
+    Python: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${proxyBaseUrl}",\n    api_key="${effectiveKey}",\n${extraZeroCustodyPython})`,
+    TypeScript: `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${proxyBaseUrl}",\n  apiKey: "${effectiveKey}",\n});`,
+    curl: `curl ${proxyBaseUrl}/chat/completions \\\n  -H "Authorization: Bearer ${effectiveKey}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello Brim"}]}'`,
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(snippets[lang]);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard unavailable in non-HTTPS contexts
+    }
+  };
+
+  return (
+    <section
+      data-testid="quickstart-card"
+      className="rounded-lg border border-[#243040] bg-[#121821] p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#243040] pb-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[#F1F5F9]">2-Line Quickstart</h2>
+          <p className="text-xs text-[#94A3B8]">Drop-in OpenAI-compatible SDK diff (&lt; 2 min setup)</p>
+        </div>
+        <div className="flex items-center gap-1 rounded border border-[#243040] bg-[#0B0F14] p-0.5">
+          {(["Python", "TypeScript", "curl"] as Lang[]).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setLang(tab)}
+              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                lang === tab
+                  ? "bg-[#1A222E] text-[#10B981]"
+                  : "text-[#94A3B8] hover:text-[#F1F5F9]"
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="relative mt-3 rounded border border-[#243040] bg-[#0B0F14] p-3.5">
+        <pre className="overflow-x-auto font-mono-tabular text-xs leading-relaxed text-[#F1F5F9]">
+          <code>{snippets[lang]}</code>
+        </pre>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="mt-2 rounded border border-[#243040] bg-[#1A222E] px-2.5 py-1 text-xs text-[#94A3B8] hover:border-[#10B981] hover:text-[#10B981]"
+        >
+          {copied ? "Copied" : "Copy Snippet"}
+        </button>
+      </div>
+    </section>
+  );
+}

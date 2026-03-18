@@ -1,4 +1,6 @@
+from contextlib import asynccontextmanager
 import os
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
@@ -7,8 +9,24 @@ from app.auth.jwt_rbac import build_dev_auth_router, generate_dev_jwks
 from app.routes import byoc, ci_simulate, rag_explainer, tenants, usage, vault
 from app.store import InMemoryStore
 from brim_proxy.cache.embedder import LocalEmbedder
+from brim_shared.db import make_async_engine, make_sessionmaker
 from brim_shared.errors import register_exception_handlers
 from brim_shared.telemetry import setup_telemetry
+
+
+def _load_kek_pub_pem(explicit: bytes | None, env: str) -> bytes:
+    if explicit is not None:
+        return explicit
+    raw = os.environ.get("BRIM_KEK_PUBLIC_PEM", "")
+    if raw:
+        return raw.encode()
+    path = os.environ.get("BRIM_KEK_PUBLIC_PATH", "")
+    if path and Path(path).exists():
+        return Path(path).read_bytes()
+    if env == "local" and os.environ.get("BRIM_DEV_EPHEMERAL_KEK", "").lower() == "true":
+        _, pub_pem = generate_dev_jwks()
+        return pub_pem
+    return b""
 
 
 def create_app(
@@ -29,7 +47,38 @@ def create_app(
         else (os.environ.get("DEV_AUTH_ENABLED", "false").lower() == "true")
     )
 
-    app = FastAPI(title="Brim Control Plane", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        engine = None
+        mongo_client = None
+        owned_redis = None
+        db_url = os.environ.get("BRIM_DATABASE_URL", "")
+        if app.state.pg_session_factory is None and db_url:
+            engine = make_async_engine(db_url)
+            app.state.pg_session_factory = make_sessionmaker(engine)
+        redis_url = os.environ.get("BRIM_REDIS_URL", "")
+        if app.state.redis is None and redis_url:
+            import redis.asyncio as aioredis
+
+            owned_redis = aioredis.from_url(redis_url, decode_responses=True)
+            app.state.redis = owned_redis
+        mongo_url = os.environ.get("BRIM_MONGO_URL", "")
+        if app.state.mongo_db is None and mongo_url:
+            from pymongo import AsyncMongoClient
+
+            mongo_client = AsyncMongoClient(mongo_url)
+            app.state.mongo_db = mongo_client[os.environ.get("BRIM_MONGO_DB", "brim_telemetry")]
+        try:
+            yield
+        finally:
+            if owned_redis is not None:
+                await owned_redis.aclose()
+            if mongo_client is not None:
+                await mongo_client.close()
+            if engine is not None:
+                await engine.dispose()
+
+    app = FastAPI(title="Brim Control Plane", version="0.1.0", lifespan=lifespan)
     setup_telemetry(app, "control-plane")
     register_exception_handlers(app)
 
@@ -43,7 +92,7 @@ def create_app(
         app.state.jwt_issuer = jwt_issuer or os.environ.get("BRIM_JWT_ISSUER", "https://auth.brim.dev")
 
     app.state.app_env = env
-    app.state.kek_pub_pem = kek_pub_pem if kek_pub_pem is not None else os.environ.get("BRIM_KEK_PUBLIC_PEM", "").encode()
+    app.state.kek_pub_pem = _load_kek_pub_pem(kek_pub_pem, env)
     app.state.redis = redis_client
     app.state.mongo_db = mongo_db
     app.state.pg_session_factory = pg_session_factory

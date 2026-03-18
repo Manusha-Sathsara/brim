@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #0B0F14;
+  --bg-surface: #121821;
+  --bg-elevated: #1A222E;
+  --border-subtle: #243040;
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --brand-emerald: #10B981;
+  --signal-amber: #F59E0B;
+  --signal-crimson: #EF4444;
+  --signal-cyan: #06B6D4;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
