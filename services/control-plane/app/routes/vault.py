@@ -141,6 +141,30 @@ async def delete_vault_key(
     rec["is_active"] = False
 
 
+@router.get("/virtual-keys")
+async def list_virtual_keys(
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> list[dict[str, Any]]:
+    tid = str(principal.tenant_id)
+    return [
+        {
+            "id": vk["id"],
+            "name": vk["name"],
+            "key_prefix": vk["key_prefix"],
+            "daily_cap_microcents": vk["daily_cap_microcents"],
+            "monthly_cap_microcents": vk["monthly_cap_microcents"],
+            "loop_max_repeats": vk["loop_max_repeats"],
+            "loop_window_seconds": vk["loop_window_seconds"],
+            "semantic_cache_enabled": vk["semantic_cache_enabled"],
+            "fail_open_recommended": vk["fail_open_recommended"],
+            "is_revoked": vk["is_revoked"],
+        }
+        for vk in request.app.state.store.virtual_keys.values()
+        if vk["tenant_id"] == tid
+    ]
+
+
 @router.post("/virtual-keys", status_code=201)
 async def create_virtual_key(
     body: CreateVirtualKeyRequest,
