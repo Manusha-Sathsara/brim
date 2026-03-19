@@ -1,0 +1,10 @@
+.git/
+.venv/
+.pytest_cache/
+__pycache__/
+*.pyc
+INTERVIEW-PREP.local.md
+apps/web/node_modules/
+apps/web/.next/
+apps/web/playwright-report/
+apps/web/test-results/
