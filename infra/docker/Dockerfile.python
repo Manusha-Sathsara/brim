@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/services/shared:/app/services/control-plane:/app/services/proxy-gateway:/app/services/worker-cron:/app/services/mock-llm:/app/sdk/python
+
+WORKDIR /app
+
+COPY infra/docker/requirements-runtime.txt /tmp/requirements-runtime.txt
+RUN pip install --no-cache-dir --retries 10 --default-timeout=120 -r /tmp/requirements-runtime.txt \
+    && python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"
+
+COPY services /app/services
+COPY migrations /app/migrations
+COPY alembic.ini /app/alembic.ini
+COPY sdk /app/sdk
