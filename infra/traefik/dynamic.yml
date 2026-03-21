@@ -1,0 +1,29 @@
+http:
+  middlewares:
+    gateway-retry:
+      retry:
+        attempts: 3
+        initialInterval: 50ms
+
+  routers:
+    proxy-router:
+      entryPoints:
+        - web
+      rule: "PathPrefix(`/v1`)"
+      middlewares:
+        - gateway-retry
+      service: proxy-lb
+      priority: 100
+
+    control-plane-router:
+      entryPoints:
+        - web
+      rule: "PathPrefix(`/api/v1`) || PathPrefix(`/dev`)"
+      service: control-plane-svc
+      priority: 90
+
+    web-router:
+      entryPoints:
+        - web
+      rule: "PathPrefix(`/`)"
+      service: web-svc
