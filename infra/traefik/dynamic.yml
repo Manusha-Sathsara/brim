@@ -27,3 +27,41 @@ http:
         - web
       rule: "PathPrefix(`/`)"
       service: web-svc
+      priority: 10
+
+    worker-grpc-router:
+      entryPoints:
+        - grpc
+      rule: "PathPrefix(`/`)"
+      service: worker-grpc-lb
+
+  services:
+    proxy-lb:
+      loadBalancer:
+        healthCheck:
+          path: /health/live
+          interval: 1s
+          timeout: 500ms
+        servers:
+          - url: "http://proxy-gateway-1:8000"
+          - url: "http://proxy-gateway-2:8000"
+
+    control-plane-svc:
+      loadBalancer:
+        servers:
+          - url: "http://control-plane:8001"
+
+    web-svc:
+      loadBalancer:
+        servers:
+          - url: "http://web:3000"
+
+    worker-grpc-lb:
+      loadBalancer:
+        healthCheck:
+          mode: grpc
+          interval: 2s
+          timeout: 1s
+        servers:
+          - url: "h2c://worker-cron-1:9090"
+          - url: "h2c://worker-cron-2:9090"
