@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 import hashlib
 import hmac
@@ -21,6 +23,7 @@ from brim_proxy.proxy.stream_tee import count_tokens_safe, prepare_streaming_pay
 from brim_proxy.routing.circuit_breaker import CircuitBreakerRegistry
 from brim_proxy.routing.router import CandidateRoute, select_candidate_routes
 from brim_proxy.store import PolicyRecord, ProxyStore
+from brim_proxy.telemetry.usage_sink import UsageSink
 from brim_proxy.vault.ram_unwrap import RamKeyUnwrapper
 from brim_shared.errors import ProblemDetailError, register_exception_handlers
 from brim_shared.telemetry import setup_telemetry
@@ -128,6 +131,12 @@ def _unwrap_route_auth(
     return f"Bearer {secret}"
 
 
+def _record_usage_event(app: FastAPI, event: dict[str, Any]) -> None:
+    app.state.store.usage_buffer.append(event)
+    if app.state.usage_sink is not None:
+        app.state.usage_sink.enqueue(event)
+
+
 def create_proxy_app(
     kek_priv_pem: bytes,
     store: ProxyStore | None = None,
@@ -136,8 +145,32 @@ def create_proxy_app(
     pii_pepper: bytes | None = None,
     cache_manager: SemanticCacheManager | None = None,
     breaker_registry: CircuitBreakerRegistry | None = None,
+    usage_sink: UsageSink | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="Brim Proxy Gateway", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        flush_task: asyncio.Task[None] | None = None
+        if app.state.usage_sink is not None:
+            async def _flush_loop() -> None:
+                while True:
+                    await asyncio.sleep(0.5)
+                    with suppress(Exception):
+                        await app.state.usage_sink.flush_now()
+
+            flush_task = asyncio.create_task(_flush_loop())
+        try:
+            yield
+        finally:
+            if flush_task is not None:
+                flush_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await flush_task
+            if app.state.usage_sink is not None:
+                with suppress(Exception):
+                    await app.state.usage_sink.flush_now()
+                    await app.state.usage_sink.aclose()
+
+    app = FastAPI(title="Brim Proxy Gateway", version="0.1.0", lifespan=lifespan)
     setup_telemetry(app, "proxy-gateway")
     register_exception_handlers(app)
 
@@ -150,6 +183,7 @@ def create_proxy_app(
     app.state.cache_manager = cache_manager
     app.state.breakers = breaker_registry or CircuitBreakerRegistry()
     app.state.pii_pepper = pii_pepper or os.environ.get("BRIM_PII_PEPPER", "dev-pii-pepper").encode()
+    app.state.usage_sink = usage_sink
 
     @app.get("/health/live")
     async def health_live() -> dict[str, str]:
@@ -258,7 +292,8 @@ def create_proxy_app(
                         if isinstance(msg, dict) and isinstance(msg.get("content"), str):
                             msg["content"] = rehydrate_pii(msg["content"], reverse_map)
                 saved = app.state.store.compute_cost_microcents(initial_model, hit.tokens_saved, 0)
-                app.state.store.usage_buffer.append(
+                _record_usage_event(
+                    app,
                     {
                         "id": str(uuid.uuid4()),
                         "tenant_id": str(policy.tenant_id),
@@ -271,7 +306,7 @@ def create_proxy_app(
                         "cost_microcents": 0,
                         "saved_microcents": saved,
                         "gateway_overhead_ms": int((time.perf_counter() - t0) * 1000),
-                    }
+                    },
                 )
                 hit_headers = {
                     "X-Brim-Cache-Status": hit.cache_status,
@@ -357,7 +392,8 @@ def create_proxy_app(
             async def _record_stream(in_tok: int, out_tok: int, _text: str) -> None:
                 cost = app.state.store.compute_cost_microcents(s_model, in_tok, out_tok)
                 await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
-                app.state.store.usage_buffer.append(
+                _record_usage_event(
+                    app,
                     {
                         "id": str(uuid.uuid4()),
                         "tenant_id": str(policy.tenant_id),
@@ -369,7 +405,7 @@ def create_proxy_app(
                         "completion_tokens": out_tok,
                         "cost_microcents": cost,
                         "gateway_overhead_ms": overhead_ms,
-                    }
+                    },
                 )
 
             return StreamingResponse(
@@ -454,7 +490,8 @@ def create_proxy_app(
                 if isinstance(msg, dict) and isinstance(msg.get("content"), str):
                     msg["content"] = rehydrate_pii(msg["content"], reverse_map)
 
-        app.state.store.usage_buffer.append(
+        _record_usage_event(
+            app,
             {
                 "id": str(uuid.uuid4()),
                 "tenant_id": str(policy.tenant_id),
@@ -466,7 +503,7 @@ def create_proxy_app(
                 "completion_tokens": out_tok,
                 "cost_microcents": cost,
                 "gateway_overhead_ms": overhead_ms,
-            }
+            },
         )
         return JSONResponse(
             status_code=resp.status_code,
@@ -530,7 +567,8 @@ def create_proxy_app(
         in_tok = int((data.get("usage") or {}).get("prompt_tokens", in_est))
         cost = app.state.store.compute_cost_microcents(model, in_tok, 0)
         rem = await _reconcile_safe(app.state.budget, policy, decision, est_cost, cost)
-        app.state.store.usage_buffer.append(
+        _record_usage_event(
+            app,
             {
                 "id": str(uuid.uuid4()),
                 "tenant_id": str(policy.tenant_id),
@@ -542,7 +580,7 @@ def create_proxy_app(
                 "completion_tokens": 0,
                 "cost_microcents": cost,
                 "gateway_overhead_ms": int((time.perf_counter() - t0) * 1000),
-            }
+            },
         )
         return JSONResponse(
             status_code=resp.status_code,
