@@ -1,0 +1,23 @@
+entryPoints:
+  web:
+    address: ":80"
+  grpc:
+    address: ":9091"
+  traefik:
+    address: ":8080"
+
+api:
+  insecure: true
+
+metrics:
+  prometheus: {}
+
+serversTransport:
+  forwardingTimeouts:
+    dialTimeout: 500ms
+    responseHeaderTimeout: 2s
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
