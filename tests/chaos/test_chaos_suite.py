@@ -97,3 +97,47 @@ async def test_chaos_traefik_h2c_grpc_distributes_across_worker_replicas() -> No
 
             async def _gen(b=batch):
                 yield b
+
+            ack = await stub.StreamUsageEvents(
+                _gen(),
+                metadata=sign_grpc_metadata(INTERNAL_SECRET, method=method),
+                timeout=5.0,
+            )
+            accepted_total += ack.accepted_count
+
+        assert accepted_total == 24
+        # Wait one Prometheus scrape interval (5s) for counters to sync
+        await asyncio.sleep(6.5)
+        after = await _get_worker_counts()
+    finally:
+        await channel.close()
+
+    delta_w1 = after.get("worker-cron-1", 0.0) - before.get("worker-cron-1", 0.0)
+    delta_w2 = after.get("worker-cron-2", 0.0) - before.get("worker-cron-2", 0.0)
+    assert delta_w1 > 0 and delta_w2 > 0, f"Expected gRPC h2c distribution across both workers, got w1={delta_w1}, w2={delta_w2}"
+
+
+def test_chaos_k6_proxy_replica_kill_zero_failed_requests() -> None:
+    """Kill proxy-gateway-2 mid-k6-load and verify zero failed HTTP requests via Traefik healthcheck."""
+    proc = subprocess.Popen(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{os.getcwd()}/tests/chaos:/scripts:ro",
+            "grafana/k6:latest",
+            "run",
+            "/scripts/k6_failover.js",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        time.sleep(3.5)
+        subprocess.run(["docker", "compose", "kill", "proxy-gateway-2"], check=True)
+        out, _ = proc.communicate(timeout=45)
+        assert proc.returncode == 0, f"k6 failover failed:\n{out}"
+    finally:
+        subprocess.run(["docker", "compose", "start", "proxy-gateway-2"], check=False)
