@@ -1,7 +1,11 @@
 from collections.abc import AsyncIterator
+import os
 from typing import Any
 
 import grpc
+from grpc_health.v1 import health_pb2, health_pb2_grpc
+from grpc_health.v1.health import aio as health_aio
+from prometheus_client import Counter
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from brim_shared.grpc_auth import HmacServerInterceptor
@@ -9,10 +13,17 @@ from brim_shared.proto import internal_pb2, internal_pb2_grpc
 from brim_worker.consumer import OutboxHandler, drain_outbox_once
 from brim_worker.rollups import ensure_mongo_indexes, ingest_usage_events
 
+GRPC_BATCHES_COUNTER = Counter(
+    "brim_worker_grpc_batches_total",
+    "Total gRPC UsageBatch frames ingested by this worker replica",
+    ["worker_instance"],
+)
+
 
 class TelemetryIngestServicer(internal_pb2_grpc.TelemetryIngestServiceServicer):
-    def __init__(self, mongo_db: Any) -> None:
+    def __init__(self, mongo_db: Any, instance_id: str = "worker-1") -> None:
         self._db = mongo_db
+        self._instance_id = instance_id
 
     async def StreamUsageEvents(
         self,
@@ -22,6 +33,7 @@ class TelemetryIngestServicer(internal_pb2_grpc.TelemetryIngestServiceServicer):
         accepted = 0
         dedup = 0
         async for batch in request_iterator:
+            GRPC_BATCHES_COUNTER.labels(worker_instance=self._instance_id).inc()
             events = [
                 {
                     "id": ev.id,
@@ -85,13 +97,21 @@ async def serve_grpc_in_process(
     outbox_handlers: dict[str, OutboxHandler] | None = None,
     redis_client: Any = None,
     bind_addr: str = "127.0.0.1:0",
+    instance_id: str | None = None,
 ) -> tuple[grpc.aio.Server, int]:
     await ensure_mongo_indexes(mongo_db)
+    inst = instance_id or os.environ.get("BRIM_WORKER_INSTANCE", "worker-1")
     server = grpc.aio.server(interceptors=[HmacServerInterceptor(internal_secret, redis_client=redis_client)])
-    internal_pb2_grpc.add_TelemetryIngestServiceServicer_to_server(TelemetryIngestServicer(mongo_db), server)
+    internal_pb2_grpc.add_TelemetryIngestServiceServicer_to_server(
+        TelemetryIngestServicer(mongo_db, instance_id=inst), server
+    )
     internal_pb2_grpc.add_WorkerControlServiceServicer_to_server(
         WorkerControlServicer(pg_session_factory, cron_runner, outbox_handlers), server
     )
+    health_servicer = health_aio.HealthServicer()
+    health_pb2_grpc.add_HealthServicer_to_server(health_servicer, server)
+    for svc in ("", "brim.v1.TelemetryIngestService", "brim.v1.WorkerControlService"):
+        await health_servicer.set(svc, health_pb2.HealthCheckResponse.SERVING)
     port = server.add_insecure_port(bind_addr)
     await server.start()
     return server, port

@@ -1,0 +1,28 @@
+{
+  "title": "Brim Gateway & gRPC Telemetry Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP Requests Rate (Gateway & Control Plane)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum by (service, status_code) (rate(brim_http_requests_total[1m]))" }]
+    },
+    {
+      "id": 2,
+      "title": "gRPC UsageBatch Frames per Worker Replica",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "brim_worker_grpc_batches_total" }]
+    },
+    {
+      "id": 3,
+      "title": "P95 HTTP Request Latency (Seconds)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, service) (rate(brim_http_latency_seconds_bucket[1m])))" }]
+    }
+  ]
+}

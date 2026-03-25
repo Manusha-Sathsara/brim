@@ -1,0 +1,229 @@
+x-python-build: &python-build
+  context: .
+  dockerfile: infra/docker/Dockerfile.python
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: brim_admin
+      POSTGRES_PASSWORD: brim_dev_password
+      POSTGRES_DB: brim
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brim_admin -d brim"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  mongo:
+    image: mongo:8
+    ports:
+      - "27018:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  init-infra:
+    build: *python-build
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BRIM_DATABASE_URL: postgresql+asyncpg://brim_admin:brim_dev_password@postgres:5432/brim
+    volumes:
+      - brim_kek_pub:/keys/pub
+      - brim_kek_priv:/keys/priv
+    command:
+      - sh
+      - -c
+      - |
+        alembic upgrade head
+        python -c "
+        from pathlib import Path
+        from app.auth.jwt_rbac import generate_dev_jwks
+        pub_p, priv_p = Path('/keys/pub/kek_public.pem'), Path('/keys/priv/kek_private.pem')
+        if not priv_p.exists() or not pub_p.exists():
+            priv, pub = generate_dev_jwks()
+            pub_p.write_bytes(pub)
+            priv_p.write_bytes(priv)
+        "
+    restart: "no"
+
+  mock-llm:
+    build: *python-build
+    command: ["uvicorn", "brim_mock_llm.main:app", "--host", "0.0.0.0", "--port", "8090"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health/live')"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  worker-cron-1: &worker-base
+    build: *python-build
+    depends_on:
+      init-infra:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    environment: &worker-env
+      BRIM_WORKER_INSTANCE: worker-cron-1
+      BRIM_DATABASE_URL: postgresql+asyncpg://brim_app:brim_app_password@postgres:5432/brim
+      BRIM_REDIS_URL: redis://valkey:6379/0
+      BRIM_MONGO_URL: mongodb://mongo:27017
+      BRIM_MONGO_DB: brim_telemetry
+      BRIM_INTERNAL_SECRET: ${BRIM_INTERNAL_SECRET:-brim-dev-internal-secret-change-me}
+      BRIM_GRPC_BIND: 0.0.0.0:9090
+      BRIM_METRICS_PORT: "9092"
+    command: ["python", "-m", "brim_worker.entrypoint"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9092/health/live')"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  worker-cron-2:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      BRIM_WORKER_INSTANCE: worker-cron-2
+
+  control-plane:
+    build: *python-build
+    depends_on:
+      init-infra:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      DEV_AUTH_ENABLED: "true"
+      BRIM_KEK_PUBLIC_PATH: /keys/pub/kek_public.pem
+      BRIM_DATABASE_URL: postgresql+asyncpg://brim_app:brim_app_password@postgres:5432/brim
+      BRIM_REDIS_URL: redis://valkey:6379/0
+      BRIM_MONGO_URL: mongodb://mongo:27017
+      BRIM_MONGO_DB: brim_telemetry
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    volumes:
+      - brim_kek_pub:/keys/pub:ro
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/live')"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  proxy-gateway-1: &proxy-base
+    build: *python-build
+    depends_on:
+      init-infra:
+        condition: service_completed_successfully
+      mock-llm:
+        condition: service_healthy
+      worker-cron-1:
+        condition: service_healthy
+      worker-cron-2:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      BRIM_KEK_PUBLIC_PATH: /keys/pub/kek_public.pem
+      BRIM_KEK_PRIVATE_PATH: /keys/priv/kek_private.pem
+      BRIM_DATABASE_URL: postgresql+asyncpg://brim_app:brim_app_password@postgres:5432/brim
+      BRIM_REDIS_URL: redis://valkey:6379/0
+      BRIM_GRPC_TARGET: traefik:9091
+      BRIM_INTERNAL_SECRET: ${BRIM_INTERNAL_SECRET:-brim-dev-internal-secret-change-me}
+      BRIM_SEED_DEMO: "true"
+      BRIM_DEMO_UPSTREAM_URL: http://mock-llm:8090/v1
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+    volumes:
+      - brim_kek_pub:/keys/pub:ro
+      - brim_kek_priv:/keys/priv:ro
+    command: ["uvicorn", "brim_proxy.entrypoint:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  proxy-gateway-2:
+    <<: *proxy-base
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      control-plane:
+        condition: service_healthy
+    environment:
+      BRIM_CONTROL_PLANE_URL: http://control-plane:8001
+      NEXT_PUBLIC_PROXY_BASE_URL: http://localhost:8000/v1
+
+  traefik:
+    image: traefik:v3
+    depends_on:
+      proxy-gateway-1:
+        condition: service_healthy
+      proxy-gateway-2:
+        condition: service_healthy
+      worker-cron-1:
+        condition: service_healthy
+      worker-cron-2:
+        condition: service_healthy
+    ports:
+      - "8000:80"
+      - "8080:8080"
+      - "9091:9091"
+    volumes:
+      - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  tempo:
+    image: grafana/tempo:latest
+    command: ["-config.file=/etc/tempo.yml"]
+    ports:
+      - "3200:3200"
+    volumes:
+      - ./infra/observability/tempo.yml:/etc/tempo.yml:ro
+
+  grafana:
+    image: grafana/grafana:latest
+    depends_on:
+      - prometheus
+      - tempo
+    ports:
+      - "3001:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  brim_kek_pub:
+  brim_kek_priv:

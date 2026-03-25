@@ -28,6 +28,9 @@ def _make_deny_handler(req_streaming: bool, resp_streaming: bool) -> grpc.RpcMet
     return grpc.unary_unary_rpc_method_handler(_abort_unary)
 
 
+_PUBLIC_HEALTH_METHODS = frozenset({"/grpc.health.v1.Health/Check", "/grpc.health.v1.Health/Watch"})
+
+
 class HmacServerInterceptor(grpc.aio.ServerInterceptor):
     """Validates `x-service-signature` metadata (`<=60s` skew + method binding + Redis/bounded nonce check)."""
 
@@ -44,12 +47,14 @@ class HmacServerInterceptor(grpc.aio.ServerInterceptor):
         handler_call_details: grpc.HandlerCallDetails,
     ) -> Any:
         handler = await continuation(handler_call_details)
+        method = str(getattr(handler_call_details, "method", "grpc-rpc"))
+        if method in _PUBLIC_HEALTH_METHODS:
+            return handler
         req_stream = bool(getattr(handler, "request_streaming", False))
         resp_stream = bool(getattr(handler, "response_streaming", False))
 
         meta = dict(handler_call_details.invocation_metadata or [])
         sig_header = meta.get("x-service-signature", "")
-        method = str(getattr(handler_call_details, "method", "grpc-rpc"))
         ok, nonce = verify_internal(self._secret, sig_header, method.encode(), max_skew_s=self._max_skew_s)
         if not ok or not nonce:
             return _make_deny_handler(req_stream, resp_stream)
