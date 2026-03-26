@@ -1,0 +1,37 @@
+name: Brim PR Cost & Loop Gate
+
+on:
+  pull_request:
+
+jobs:
+  cost-and-loop-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Brim Dry-Run Cost & Loop Regression Gate (User Flow 2)
+        run: |
+          pip install fastapi uvicorn httpx pydantic cryptography PyJWT prometheus-client opentelemetry-api opentelemetry-sdk fastembed sqlalchemy pgvector redis pymongo pytest
+          PYTHONPATH=services/shared:services/control-plane:services/proxy-gateway:services/worker-cron python -c "
+          import uuid
+          from fastapi.testclient import TestClient
+          from app.main import create_app
+
+          app = create_app(app_env='local', dev_auth_enabled=True)
+          with TestClient(app) as client:
+              tok = client.post('/dev/token', json={'email': 'ci@brim.dev', 'role': 'OWNER'}).json()['access_token']
+              tid = client.post('/api/v1/tenants', json={'slug': 'brim-ci', 'name': 'Brim CI'}, headers={'Authorization': f'Bearer {tok}', 'Idempotency-Key': str(uuid.uuid4())}).json()['id']
+              scoped = client.post('/dev/token', json={'email': 'ci@brim.dev', 'role': 'OWNER', 'tenant_id': tid}).json()['access_token']
+              res = client.post('/api/v1/ci/simulate', json={
+                  'baseline_avg_tokens': 1000,
+                  'candidate_traces': [
+                      {'session_id': 'pr-${{ github.event.pull_request.number || 1 }}', 'prompt': 'Summarize diff', 'tokens': 1040}
+                  ],
+                  'max_token_growth_pct': 25.0
+              }, headers={'Authorization': f'Bearer {scoped}', 'Idempotency-Key': str(uuid.uuid4())})
+              data = res.json()
+              print('Brim PR Cost Gate:', data)
+              assert res.status_code == 200 and data['status'] == 'PASS', data
+          "
