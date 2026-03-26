@@ -12,6 +12,7 @@ import {
   createWorkspace,
   CustodyMode,
   fetchUsageEvents,
+  fetchUsageSummary,
   issueDevToken,
   listVaultKeys,
   listVirtualKeys,
@@ -19,6 +20,7 @@ import {
   storeVaultKey,
   TenantRecord,
   UsageEventItem,
+  UsageSummaryRow,
   VaultKeySummary,
   VirtualKeySummary,
 } from "@/lib/brimApi";
@@ -64,13 +66,19 @@ export default function BrimDashboardPage() {
   const [rawVirtualKey, setRawVirtualKey] = useState("");
 
   const [events, setEvents] = useState<UsageEventItem[]>([]);
+  const [summary, setSummary] = useState<UsageSummaryRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const refreshTelemetry = async (activeToken: string) => {
-    const [vkRes, evRes] = await Promise.all([listVirtualKeys(activeToken), fetchUsageEvents(activeToken)]);
+    const [vkRes, evRes, sumRes] = await Promise.all([
+      listVirtualKeys(activeToken),
+      fetchUsageEvents(activeToken),
+      fetchUsageSummary(activeToken, "virtual_key"),
+    ]);
     setVirtualKeys(vkRes);
     setEvents(evRes.events);
+    setSummary(sumRes.rollups);
   };
 
   const handleCreateWorkspace = async (e: React.FormEvent) => {
@@ -143,8 +151,13 @@ export default function BrimDashboardPage() {
 
   const handleRevoke = async (vkId: string) => {
     if (!token) return;
-    await revokeVirtualKey(token, vkId);
-    await refreshTelemetry(token);
+    setError(null);
+    try {
+      await revokeVirtualKey(token, vkId);
+      await refreshTelemetry(token);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to revoke virtual key");
+    }
   };
 
   return (
@@ -170,7 +183,7 @@ export default function BrimDashboardPage() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-6 py-6">
-        <KpiStrip events={events} />
+        <KpiStrip events={events} summary={summary} />
 
         {error && (
           <div role="alert" className="rounded-lg border border-[#EF4444]/50 bg-[#EF4444]/10 px-4 py-3 text-xs text-[#EF4444]">
@@ -394,11 +407,12 @@ export default function BrimDashboardPage() {
             <BrimMeter
               virtualKeys={virtualKeys}
               events={events}
+              summary={summary}
               onRevoke={handleRevoke}
             />
             <QuickstartCard
               virtualKey={rawVirtualKey}
-              custodyMode={custodyMode}
+              custodyMode={tenant?.custody_mode ?? custodyMode}
               proxyBaseUrl={proxyBaseUrl}
             />
             <SpikeInvestigator token={token} />
