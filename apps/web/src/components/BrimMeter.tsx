@@ -1,12 +1,13 @@
-import { formatMicrocentsUsd, UsageEventItem, VirtualKeySummary } from "@/lib/brimApi";
+import { formatMicrocentsUsd, UsageEventItem, UsageSummaryRow, VirtualKeySummary } from "@/lib/brimApi";
 
 interface BrimMeterProps {
   virtualKeys: VirtualKeySummary[];
   events: UsageEventItem[];
+  summary: UsageSummaryRow[];
   onRevoke: (vkId: string) => void;
 }
 
-export function BrimMeter({ virtualKeys, events, onRevoke }: BrimMeterProps) {
+export function BrimMeter({ virtualKeys, events, summary, onRevoke }: BrimMeterProps) {
   return (
     <section
       data-testid="brim-meter-list"
@@ -31,9 +32,12 @@ export function BrimMeter({ virtualKeys, events, onRevoke }: BrimMeterProps) {
       ) : (
         <div className="mt-4 space-y-3">
           {virtualKeys.map((vk) => {
-            const spentMicro = events
-              .filter((ev) => ev.virtual_key_id === vk.id)
-              .reduce((acc, ev) => acc + (ev.cost_microcents || 0), 0);
+            const rollup = summary.find((row) => row.group === vk.id);
+            const spentMicro = rollup
+              ? rollup.total_cost_microcents
+              : events
+                  .filter((ev) => ev.virtual_key_id === vk.id)
+                  .reduce((acc, ev) => acc + (ev.cost_microcents || 0), 0);
             const pct =
               vk.daily_cap_microcents > 0
                 ? Math.min(100, Math.round((spentMicro / vk.daily_cap_microcents) * 100))
