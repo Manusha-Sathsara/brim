@@ -141,12 +141,14 @@ export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
                 key={c.chunk_id}
                 className="rounded border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-2 py-0.5 font-mono-tabular text-[11px] text-[#06B6D4]"
               >
-                {c.chunk_id.slice(0, 8)} · {c.quote}
+                {c.source_ref ? `${c.source_ref} · ` : ""}{c.chunk_id.slice(0, 8)} · {c.quote}
               </span>
             ))}
           </div>
           <p className="mt-2 font-mono-tabular text-[11px] text-[#94A3B8]">
-            Retrieved {result.retrieved_count} tenant-isolated chunks
+            {result.status === "VERIFIED"
+              ? `Verified ${result.citations.length} verbatim citation${result.citations.length === 1 ? "" : "s"}`
+              : "Insufficient verified telemetry for this query window"}
           </p>
         </div>
       )}
