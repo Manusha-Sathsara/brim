@@ -64,6 +64,7 @@ test.describe("Brim End-to-End User Flows", () => {
 
     const answerBox = page.getByTestId("rag-answer-card");
     await expect(answerBox).toContainText("PR #118");
+    await expect(page.getByTestId("rag-citations")).toContainText("PR #118");
     await expect(page.getByTestId("rag-citations")).toContainText("session_id=s_981");
   });
 });
