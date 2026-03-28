@@ -43,10 +43,18 @@ export interface UsageEventItem {
   created_at?: string;
 }
 
+export interface UsageSummaryRow {
+  group: string;
+  request_count: number;
+  cache_hit_count: number;
+  total_cost_microcents: number;
+  total_saved_microcents: number;
+}
+
 export interface RagInvestigationResult {
+  status: "VERIFIED" | "INSUFFICIENT_TELEMETRY";
   answer: string;
-  citations: Array<{ chunk_id: string; quote: string }>;
-  retrieved_count: number;
+  citations: Array<{ chunk_id: string; source_ref?: string; quote: string }>;
 }
 
 const BASE = "/api/brim";
@@ -155,6 +163,13 @@ export async function revokeVirtualKey(token: string, vkId: string): Promise<voi
 
 export async function fetchUsageEvents(token: string, limit = 25): Promise<{ events: UsageEventItem[] }> {
   return apiFetch<{ events: UsageEventItem[] }>(`/api/v1/usage/events?limit=${limit}`, { method: "GET" }, token);
+}
+
+export async function fetchUsageSummary(
+  token: string,
+  groupBy: "virtual_key" | "model" | "day" = "virtual_key",
+): Promise<{ rollups: UsageSummaryRow[] }> {
+  return apiFetch<{ rollups: UsageSummaryRow[] }>(`/api/v1/usage/summary?group_by=${groupBy}`, { method: "GET" }, token);
 }
 
 export async function indexRagContext(
