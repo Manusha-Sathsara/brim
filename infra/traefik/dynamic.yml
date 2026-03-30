@@ -2,8 +2,17 @@ http:
   middlewares:
     gateway-retry:
       retry:
-        attempts: 3
-        initialInterval: 50ms
+        attempts: 5
+        initialInterval: 100ms
+    edge-hygiene:
+      headers:
+        customRequestHeaders:
+          X-Internal-Signature: ""
+          X-Internal-Secret: ""
+          X-Tenant-Id: ""
+    body-cap:
+      buffering:
+        maxRequestBodyBytes: 10485760
 
   routers:
     proxy-router:
@@ -11,7 +20,9 @@ http:
         - web
       rule: "PathPrefix(`/v1`)"
       middlewares:
+        - edge-hygiene
         - gateway-retry
+        - body-cap
       service: proxy-lb
       priority: 100
 
@@ -19,6 +30,9 @@ http:
       entryPoints:
         - web
       rule: "PathPrefix(`/api/v1`) || PathPrefix(`/dev`)"
+      middlewares:
+        - edge-hygiene
+        - body-cap
       service: control-plane-svc
       priority: 90
 
@@ -40,8 +54,8 @@ http:
       loadBalancer:
         healthCheck:
           path: /health/live
-          interval: 1s
-          timeout: 500ms
+          interval: 500ms
+          timeout: 300ms
         servers:
           - url: "http://proxy-gateway-1:8000"
           - url: "http://proxy-gateway-2:8000"
