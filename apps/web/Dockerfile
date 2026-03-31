@@ -1,5 +1,7 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
+ARG NEXT_PUBLIC_PROXY_BASE_URL=http://localhost:8000/v1
+ENV NEXT_PUBLIC_PROXY_BASE_URL=$NEXT_PUBLIC_PROXY_BASE_URL
 
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci

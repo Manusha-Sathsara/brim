@@ -1,3 +1,4 @@
+import os
 import time
 from collections import deque
 from typing import Any
@@ -13,10 +14,22 @@ _STREAM_METHOD = "/brim.v1.TelemetryIngestService/StreamUsageEvents"
 class UsageSink:
     """Bounded buffered telemetry sink reusing a persistent HTTP/2 gRPC channel."""
 
-    def __init__(self, grpc_target: str, internal_secret: str, batch_size: int = 100, max_buffer_size: int = 10_000) -> None:
+    def __init__(
+        self,
+        grpc_target: str,
+        internal_secret: str,
+        batch_size: int = 100,
+        max_buffer_size: int = 10_000,
+        use_tls: bool | None = None,
+    ) -> None:
         self._target = grpc_target
         self._secret = internal_secret
         self._batch_size = batch_size
+        self._use_tls = (
+            use_tls
+            if use_tls is not None
+            else (os.environ.get("BRIM_GRPC_TLS", "").lower() == "true" or grpc_target.endswith(":443"))
+        )
         self._buffer: deque[dict[str, Any]] = deque(maxlen=max_buffer_size)
         self._channel: grpc.aio.Channel | None = None
         self._stub: internal_pb2_grpc.TelemetryIngestServiceStub | None = None
@@ -26,7 +39,10 @@ class UsageSink:
 
     def _get_stub(self) -> internal_pb2_grpc.TelemetryIngestServiceStub:
         if self._channel is None or self._stub is None:
-            self._channel = grpc.aio.insecure_channel(self._target)
+            if self._use_tls:
+                self._channel = grpc.aio.secure_channel(self._target, grpc.ssl_channel_credentials())
+            else:
+                self._channel = grpc.aio.insecure_channel(self._target)
             self._stub = internal_pb2_grpc.TelemetryIngestServiceStub(self._channel)
         return self._stub
 

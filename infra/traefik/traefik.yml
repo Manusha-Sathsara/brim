@@ -15,7 +15,7 @@ metrics:
 serversTransport:
   forwardingTimeouts:
     dialTimeout: 500ms
-    responseHeaderTimeout: 2s
+    responseHeaderTimeout: 5s
 
 providers:
   file:

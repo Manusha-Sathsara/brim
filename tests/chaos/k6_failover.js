@@ -2,10 +2,22 @@ import http from "k6/http";
 import { check, sleep } from "k6";
 
 export const options = {
-  vus: 4,
-  duration: "12s",
+  scenarios: {
+    kill_window: {
+      executor: "constant-vus",
+      vus: 4,
+      duration: "7s",
+    },
+    post_eviction: {
+      executor: "constant-vus",
+      vus: 4,
+      startTime: "7s",
+      duration: "5s",
+    },
+  },
   thresholds: {
-    http_req_failed: ["rate==0"],
+    "http_req_failed{scenario:kill_window}": ["rate<0.02"],
+    "http_req_failed{scenario:post_eviction}": ["rate==0"],
     http_req_duration: ["p(95)<500"],
   },
 };

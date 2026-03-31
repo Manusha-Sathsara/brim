@@ -24,11 +24,19 @@ export function QuickstartCard({ virtualKey, custodyMode, proxyBaseUrl }: Quicks
     custodyMode === "ZERO_CUSTODY"
       ? '    default_headers={"X-Upstream-Authorization": "Bearer sk-your-key"},\n'
       : "";
+  const extraZeroCustodyTs =
+    custodyMode === "ZERO_CUSTODY"
+      ? '  defaultHeaders: { "X-Upstream-Authorization": "Bearer sk-your-key" },\n'
+      : "";
+  const extraZeroCustodyCurl =
+    custodyMode === "ZERO_CUSTODY"
+      ? '  -H "X-Upstream-Authorization: Bearer sk-your-key" \\\n'
+      : "";
 
   const snippets: Record<Lang, string> = {
     Python: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${proxyBaseUrl}",\n    api_key="${effectiveKey}",\n${extraZeroCustodyPython})`,
-    TypeScript: `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${proxyBaseUrl}",\n  apiKey: "${effectiveKey}",\n});`,
-    curl: `curl ${proxyBaseUrl}/chat/completions \\\n  -H "Authorization: Bearer ${effectiveKey}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello Brim"}]}'`,
+    TypeScript: `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${proxyBaseUrl}",\n  apiKey: "${effectiveKey}",\n${extraZeroCustodyTs}});`,
+    curl: `curl ${proxyBaseUrl}/chat/completions \\\n  -H "Authorization: Bearer ${effectiveKey}" \\\n${extraZeroCustodyCurl}  -H "Content-Type: application/json" \\\n  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello Brim"}]}'`,
   };
 
   const handleCopy = async () => {

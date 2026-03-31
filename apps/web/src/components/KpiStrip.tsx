@@ -1,14 +1,25 @@
-import { formatMicrocentsUsd, UsageEventItem } from "@/lib/brimApi";
+import { formatMicrocentsUsd, UsageEventItem, UsageSummaryRow } from "@/lib/brimApi";
 
 interface KpiStripProps {
   events: UsageEventItem[];
+  summary: UsageSummaryRow[];
 }
 
-export function KpiStrip({ events }: KpiStripProps) {
-  const totalCostMicro = events.reduce((acc, ev) => acc + (ev.cost_microcents || 0), 0);
-  const totalSavedMicro = events.reduce((acc, ev) => acc + (ev.saved_microcents || 0), 0);
-  const cacheHits = events.filter((ev) => ev.cache_status === "EXACT_HIT" || ev.cache_status === "SEMANTIC_HIT").length;
-  const hitRatio = events.length > 0 ? Math.round((cacheHits / events.length) * 100) : 0;
+export function KpiStrip({ events, summary }: KpiStripProps) {
+  const hasRollups = summary.length > 0;
+  const totalCostMicro = hasRollups
+    ? summary.reduce((acc, row) => acc + (row.total_cost_microcents || 0), 0)
+    : events.reduce((acc, ev) => acc + (ev.cost_microcents || 0), 0);
+  const totalSavedMicro = hasRollups
+    ? summary.reduce((acc, row) => acc + (row.total_saved_microcents || 0), 0)
+    : events.reduce((acc, ev) => acc + (ev.saved_microcents || 0), 0);
+  const totalRequests = hasRollups
+    ? summary.reduce((acc, row) => acc + (row.request_count || 0), 0)
+    : events.length;
+  const cacheHits = hasRollups
+    ? summary.reduce((acc, row) => acc + (row.cache_hit_count || 0), 0)
+    : events.filter((ev) => ev.cache_status === "HIT_EXACT" || ev.cache_status === "HIT_SEMANTIC" || ev.cache_status === "EXACT_HIT" || ev.cache_status === "SEMANTIC_HIT").length;
+  const hitRatio = totalRequests > 0 ? Math.round((cacheHits / totalRequests) * 100) : 0;
 
   const overheads = events.map((ev) => ev.gateway_overhead_ms || 0).sort((a, b) => a - b);
   const p95Index = overheads.length > 0 ? Math.min(overheads.length - 1, Math.floor(overheads.length * 0.95)) : 0;
@@ -19,7 +30,7 @@ export function KpiStrip({ events }: KpiStripProps) {
       testId: "kpi-net-spend",
       label: "Net Spend Today",
       value: formatMicrocentsUsd(totalCostMicro),
-      sub: `${events.length} metered requests`,
+      sub: `${totalRequests} metered requests`,
       accent: "text-[#F1F5F9]",
     },
     {
