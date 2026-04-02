@@ -62,3 +62,16 @@
 - **Migration `004_user_auth.py`:** Add `full_name TEXT`, `password_hash TEXT` (Argon2id/PBKDF2-SHA256 via `cryptography` / `hashlib.scrypt`) to `users`; keep `oidc_issuer`/`oidc_subject` compatible with OIDC.
 - **Endpoints (`/api/v1/auth/*`):**
   - `POST /api/v1/auth/register` → creates User (`scrypt` salted password hash), issues JWT + `HttpOnly` session cookie.
+  - `POST /api/v1/auth/login` → verifies password hash, returns active user + list of company memberships (`tenants` + `role`).
+  - `POST /api/v1/auth/switch-company` → issues tenant-scoped JWT cleanly when switching organizations in the UI.
+  - `GET /api/v1/auth/me` → returns authenticated User profile & companies list.
+- **Postgres Sync for Companies (`tenants` & `tenant_memberships`):** Persist companies, memberships, vault keys, and virtual keys in Postgres alongside `InMemoryStore` fallback so UI-created companies survive page reloads and container restarts.
+
+---
+
+## 5. Branching & Backdated Commit Plan (`2026-03-31` .. `2026-04-16`)
+*(Rebuilt onto `main` after March end with `3–7` atomic commits per active day and `--no-ff` merges):*
+1. **`feat/auth-and-orgs` (`2026-03-31` – `2026-04-04`):** Migration `004_user_auth.py`, `scrypt` password auth, `/api/v1/auth/{register,login,me,switch-company}`, Postgres tenant/key persistence, unit & integration tests.
+2. **`feat/landing-3d-themes` (`2026-04-05` – `2026-04-10`):** Install `shadcn`, ReactBits components (`SplitText`, `DecryptedText`, `TiltedCard`, `SpotlightCard`, `DotGrid`, `Stepper`, `CountUp`), `lenis`, `motion`, `@react-three/fiber`, `ldrs`, `next-themes`, liquid meniscus `PageLoader`, alternating Dark↔Light 6-section Landing Page (no pill above headline, Pricing, FAQ), `/login`, `/signup`.
+3. **`feat/dashboard-shell-and-flows` (`2026-04-11` – `2026-04-14`):** `/onboarding` wizard, `/app/*` 5-page shell + Recharts + Brim Meters, Playwright E2E across Landing → Signup → Onboarding → Dashboard.
+4. **`feat/backlog-minor-pages` (`2026-04-15` – `2026-04-16`):** Branded `not-found.tsx` (404), `/status`, `/security`, `/docs`, full verification & Phase 6 completion report.
