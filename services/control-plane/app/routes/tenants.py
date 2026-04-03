@@ -1,10 +1,12 @@
+import re
+import secrets
+from typing import Any, Literal
 import uuid
-from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 
-from app.auth.jwt_rbac import Principal, require_role
+from app.auth.jwt_rbac import Principal, require_role, require_tenant_role
 from app.routes.idempotency import check_idempotency, hash_payload, save_idempotency
 from brim_shared.errors import ProblemDetailError
 
@@ -12,8 +14,8 @@ router = APIRouter(prefix="/api/v1/tenants", tags=["tenants"])
 
 
 class CreateTenantRequest(BaseModel):
-    slug: str = Field(pattern=r"^[a-z0-9-]{3,48}$")
     name: str = Field(min_length=2, max_length=100)
+    slug: str | None = Field(default=None, pattern=r"^[a-z0-9-]{3,48}$")
     custody_mode: Literal["ZERO_CUSTODY", "ENVELOPE_VAULT", "BYOC_SELF_HOSTED"] = "ENVELOPE_VAULT"
 
 
