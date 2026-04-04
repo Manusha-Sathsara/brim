@@ -124,8 +124,9 @@ async def add_tenant_member(
     request: Request,
     principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
 ) -> dict[str, str]:
-    if principal.tenant_id is None:
-        raise ProblemDetailError(400, "TENANT_REQUIRED", "Missing tenant", "Token must be scoped to a tenant.")
-    member_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, body.email))
-    request.app.state.store.memberships[(str(principal.tenant_id), member_id)] = body.role
-    return {"user_id": member_id, "tenant_id": str(principal.tenant_id), "role": body.role}
+    email_norm = body.email.strip().lower()
+    store = request.app.state.store
+    member_id = store.users_by_email.get(email_norm) or str(uuid.uuid5(uuid.NAMESPACE_DNS, email_norm))
+    store.memberships[(str(principal.tenant_id), member_id)] = body.role
+    store.member_emails[member_id] = email_norm
+    return {"user_id": member_id, "tenant_id": str(principal.tenant_id), "email": email_norm, "role": body.role}
