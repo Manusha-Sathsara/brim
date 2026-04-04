@@ -100,11 +100,29 @@ async def create_tenant(
     return record
 
 
+@router.get("/members")
+async def list_tenant_members(
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> list[dict[str, str]]:
+    store = request.app.state.store
+    tid = str(principal.tenant_id)
+    return [
+        {
+            "user_id": uid,
+            "email": store.member_emails.get(uid, (store.users_by_id.get(uid) or {}).get("email", "")),
+            "role": role,
+        }
+        for (t, uid), role in store.memberships.items()
+        if t == tid
+    ]
+
+
 @router.post("/members", status_code=201)
 async def add_tenant_member(
     body: InviteMemberRequest,
     request: Request,
-    principal: Principal = Depends(require_role("OWNER", "ADMIN")),
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
 ) -> dict[str, str]:
     if principal.tenant_id is None:
         raise ProblemDetailError(400, "TENANT_REQUIRED", "Missing tenant", "Token must be scoped to a tenant.")
