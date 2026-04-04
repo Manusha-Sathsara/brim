@@ -88,14 +88,14 @@ async def create_tenant(
     if cached is not None:
         return cached
 
-    if body.slug in store.slugs:
-        raise ProblemDetailError(409, "SLUG_EXISTS", "Slug already exists", "Choose another workspace slug.")
-
-    tid = str(uuid.uuid4())
-    record = {"id": tid, "slug": body.slug, "name": body.name, "custody_mode": body.custody_mode}
-    store.tenants[tid] = record
-    store.slugs.add(body.slug)
-    store.memberships[(tid, str(principal.user_id))] = "OWNER"
+    record = create_company_record(
+        store=store,
+        owner_id=str(principal.user_id),
+        owner_email=principal.email,
+        name=body.name,
+        custody_mode=body.custody_mode,
+        slug=body.slug,
+    )
     save_idempotency(store, str(principal.user_id), "create_tenant", idempotency_key, req_hash, 201, record)
     return record
 
