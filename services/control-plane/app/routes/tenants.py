@@ -24,13 +24,64 @@ class InviteMemberRequest(BaseModel):
     role: Literal["OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR"]
 
 
+def slugify_company(name: str, existing_slugs: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40]
+    if len(base) < 3:
+        base = f"org-{base or 'brim'}"
+    candidate = base
+    while candidate in existing_slugs:
+        candidate = f"{base[:34]}-{secrets.token_hex(2)}"
+    return candidate
+
+
+def list_user_companies(store: Any, user_id: str) -> list[dict[str, Any]]:
+    companies: list[dict[str, Any]] = []
+    for (tid, uid), role in store.memberships.items():
+        if uid == user_id and tid in store.tenants:
+            companies.append({**store.tenants[tid], "role": role})
+    return companies
+
+
+def create_company_record(
+    store: Any,
+    owner_id: str,
+    owner_email: str,
+    name: str,
+    custody_mode: str = "ENVELOPE_VAULT",
+    slug: str | None = None,
+) -> dict[str, Any]:
+    if slug:
+        if slug in store.slugs:
+            raise ProblemDetailError(409, "SLUG_EXISTS", "Slug already exists", "Choose another workspace slug.")
+        resolved_slug = slug
+    else:
+        resolved_slug = slugify_company(name, store.slugs)
+
+    tid = str(uuid.uuid4())
+    record = {"id": tid, "slug": resolved_slug, "name": name, "custody_mode": custody_mode}
+    store.tenants[tid] = record
+    store.slugs.add(resolved_slug)
+    store.memberships[(tid, owner_id)] = "OWNER"
+    if owner_email:
+        store.member_emails[owner_id] = owner_email
+    return record
+
+
+@router.get("")
+async def list_my_tenants(
+    request: Request,
+    principal: Principal = Depends(require_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> list[dict[str, Any]]:
+    return list_user_companies(request.app.state.store, str(principal.user_id))
+
+
 @router.post("", status_code=201)
 async def create_tenant(
     body: CreateTenantRequest,
     request: Request,
     principal: Principal = Depends(require_role("OWNER", "ADMIN")),
     idempotency_key: str = Header(..., alias="Idempotency-Key"),
-) -> dict[str, str]:
+) -> dict[str, Any]:
     store = request.app.state.store
     req_hash = hash_payload(body.model_dump())
     cached = check_idempotency(store, str(principal.user_id), "create_tenant", idempotency_key, req_hash)
