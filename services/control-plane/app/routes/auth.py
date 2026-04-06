@@ -109,3 +109,77 @@ async def login_user(body: LoginRequest, request: Request, response: Response) -
     if not user_rec or not verify_password(body.password, user_rec["password_hash"]):
         raise ProblemDetailError(401, "INVALID_CREDENTIALS", "Invalid email or password", "Check credentials and retry.")
 
+    priv = _require_signing_key(request)
+    companies = list_user_companies(store, user_rec["id"])
+    chosen = None
+    if body.tenant_id:
+        chosen = next((c for c in companies if c["id"] == body.tenant_id), None)
+        if chosen is None:
+            raise ProblemDetailError(403, "FORBIDDEN", "No membership", "Not a member of the requested company.")
+    elif companies:
+        chosen = companies[0]
+
+    token = issue_session_jwt(
+        priv_pem=priv,
+        issuer=request.app.state.jwt_issuer,
+        user_id=uuid.UUID(user_rec["id"]),
+        email=email_norm,
+        role=chosen["role"] if chosen else "OWNER",
+        tenant_id=uuid.UUID(chosen["id"]) if chosen else None,
+    )
+    _set_session_cookie(response, token, request.app.state.app_env)
+    return {
+        "access_token": token,
+        "user": _public_user(user_rec),
+        "active_tenant_id": chosen["id"] if chosen else None,
+        "companies": companies,
+    }
+
+
+@router.post("/logout")
+async def logout_user(response: Response) -> dict[str, bool]:
+    response.delete_cookie(key="brim_session", path="/")
+    return {"ok": True}
+
+
+@router.get("/me")
+async def get_me(request: Request, principal: Principal = Depends(get_current_principal)) -> dict[str, Any]:
+    store = request.app.state.store
+    uid = str(principal.user_id)
+    user_rec = store.users_by_id.get(uid) or {"id": uid, "full_name": "", "email": principal.email}
+    return {
+        "user": _public_user(user_rec),
+        "active_tenant_id": str(principal.tenant_id) if principal.tenant_id else None,
+        "role": principal.role,
+        "companies": list_user_companies(store, uid),
+    }
+
+
+@router.post("/switch-company")
+async def switch_company(
+    body: SwitchCompanyRequest,
+    request: Request,
+    response: Response,
+    principal: Principal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    store = request.app.state.store
+    uid = str(principal.user_id)
+    role = store.memberships.get((body.tenant_id, uid))
+    if role is None:
+        raise ProblemDetailError(403, "FORBIDDEN", "No membership", "User does not belong to this company.")
+    priv = _require_signing_key(request)
+    token = issue_session_jwt(
+        priv_pem=priv,
+        issuer=request.app.state.jwt_issuer,
+        user_id=principal.user_id,
+        email=principal.email,
+        role=role,
+        tenant_id=uuid.UUID(body.tenant_id),
+    )
+    _set_session_cookie(response, token, request.app.state.app_env)
+    return {
+        "access_token": token,
+        "active_tenant_id": body.tenant_id,
+        "role": role,
+        "companies": list_user_companies(store, uid),
+    }
