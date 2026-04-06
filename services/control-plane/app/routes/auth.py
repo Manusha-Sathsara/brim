@@ -72,3 +72,40 @@ async def register_user(body: RegisterRequest, request: Request, response: Respo
     store.users_by_email[email_norm] = str(uid)
     store.member_emails[str(uid)] = email_norm
 
+    active_tid: uuid.UUID | None = None
+    if body.company_name:
+        company = create_company_record(
+            store=store,
+            owner_id=str(uid),
+            owner_email=email_norm,
+            name=body.company_name.strip(),
+            custody_mode=body.custody_mode,
+        )
+        active_tid = uuid.UUID(company["id"])
+
+    token = issue_session_jwt(
+        priv_pem=priv,
+        issuer=request.app.state.jwt_issuer,
+        user_id=uid,
+        email=email_norm,
+        role="OWNER",
+        tenant_id=active_tid,
+    )
+    _set_session_cookie(response, token, request.app.state.app_env)
+    return {
+        "access_token": token,
+        "user": _public_user(user_rec),
+        "active_tenant_id": str(active_tid) if active_tid else None,
+        "companies": list_user_companies(store, str(uid)),
+    }
+
+
+@router.post("/login")
+async def login_user(body: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+    store = request.app.state.store
+    email_norm = body.email.strip().lower()
+    uid_str = store.users_by_email.get(email_norm)
+    user_rec = store.users_by_id.get(uid_str) if uid_str else None
+    if not user_rec or not verify_password(body.password, user_rec["password_hash"]):
+        raise ProblemDetailError(401, "INVALID_CREDENTIALS", "Invalid email or password", "Check credentials and retry.")
+
