@@ -116,6 +116,7 @@ def create_app(
     async def health_ready() -> dict[str, str]:
         return {"status": "ready"}
 
+    app.include_router(auth.router)
     app.include_router(tenants.router)
     app.include_router(vault.router)
     app.include_router(byoc.router)
