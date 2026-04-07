@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from app.auth.jwt_rbac import build_dev_auth_router, generate_dev_jwks
-from app.routes import byoc, ci_simulate, rag_explainer, tenants, usage, vault
+from app.routes import auth, byoc, ci_simulate, rag_explainer, tenants, usage, vault
 from app.store import InMemoryStore
 from brim_proxy.cache.embedder import LocalEmbedder
 from brim_shared.db import make_async_engine, make_sessionmaker
@@ -84,11 +84,19 @@ def create_app(
 
     if env == "local" and dev_auth:
         priv_pem, pub_pem = generate_dev_jwks()
+        app.state.jwt_priv_pem = priv_pem
         app.state.jwt_pub_pem = jwt_pub_pem or pub_pem
         app.state.jwt_issuer = jwt_issuer or "brim-local"
         app.include_router(build_dev_auth_router(priv_pem))
     else:
-        app.state.jwt_pub_pem = jwt_pub_pem or os.environ.get("BRIM_JWT_PUBLIC_PEM", "").encode()
+        priv_env = os.environ.get("BRIM_JWT_PRIVATE_PEM", "").encode()
+        if not priv_env and env == "local":
+            priv_pem, pub_pem = generate_dev_jwks()
+            app.state.jwt_priv_pem = priv_pem
+            app.state.jwt_pub_pem = jwt_pub_pem or pub_pem
+        else:
+            app.state.jwt_priv_pem = priv_env
+            app.state.jwt_pub_pem = jwt_pub_pem or os.environ.get("BRIM_JWT_PUBLIC_PEM", "").encode()
         app.state.jwt_issuer = jwt_issuer or os.environ.get("BRIM_JWT_ISSUER", "https://auth.brim.dev")
 
     app.state.app_env = env
@@ -108,6 +116,7 @@ def create_app(
     async def health_ready() -> dict[str, str]:
         return {"status": "ready"}
 
+    app.include_router(auth.router)
     app.include_router(tenants.router)
     app.include_router(vault.router)
     app.include_router(byoc.router)

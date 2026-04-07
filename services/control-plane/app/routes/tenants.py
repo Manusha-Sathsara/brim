@@ -1,10 +1,12 @@
+import re
+import secrets
+from typing import Any, Literal
 import uuid
-from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 
-from app.auth.jwt_rbac import Principal, require_role
+from app.auth.jwt_rbac import Principal, require_role, require_tenant_role
 from app.routes.idempotency import check_idempotency, hash_payload, save_idempotency
 from brim_shared.errors import ProblemDetailError
 
@@ -12,8 +14,8 @@ router = APIRouter(prefix="/api/v1/tenants", tags=["tenants"])
 
 
 class CreateTenantRequest(BaseModel):
-    slug: str = Field(pattern=r"^[a-z0-9-]{3,48}$")
     name: str = Field(min_length=2, max_length=100)
+    slug: str | None = Field(default=None, pattern=r"^[a-z0-9-]{3,48}$")
     custody_mode: Literal["ZERO_CUSTODY", "ENVELOPE_VAULT", "BYOC_SELF_HOSTED"] = "ENVELOPE_VAULT"
 
 
@@ -22,39 +24,109 @@ class InviteMemberRequest(BaseModel):
     role: Literal["OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR"]
 
 
+def slugify_company(name: str, existing_slugs: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40]
+    if len(base) < 3:
+        base = f"org-{base or 'brim'}"
+    candidate = base
+    while candidate in existing_slugs:
+        candidate = f"{base[:34]}-{secrets.token_hex(2)}"
+    return candidate
+
+
+def list_user_companies(store: Any, user_id: str) -> list[dict[str, Any]]:
+    companies: list[dict[str, Any]] = []
+    for (tid, uid), role in store.memberships.items():
+        if uid == user_id and tid in store.tenants:
+            companies.append({**store.tenants[tid], "role": role})
+    return companies
+
+
+def create_company_record(
+    store: Any,
+    owner_id: str,
+    owner_email: str,
+    name: str,
+    custody_mode: str = "ENVELOPE_VAULT",
+    slug: str | None = None,
+) -> dict[str, Any]:
+    if slug:
+        if slug in store.slugs:
+            raise ProblemDetailError(409, "SLUG_EXISTS", "Slug already exists", "Choose another workspace slug.")
+        resolved_slug = slug
+    else:
+        resolved_slug = slugify_company(name, store.slugs)
+
+    tid = str(uuid.uuid4())
+    record = {"id": tid, "slug": resolved_slug, "name": name, "custody_mode": custody_mode}
+    store.tenants[tid] = record
+    store.slugs.add(resolved_slug)
+    store.memberships[(tid, owner_id)] = "OWNER"
+    if owner_email:
+        store.member_emails[owner_id] = owner_email
+    return record
+
+
+@router.get("")
+async def list_my_tenants(
+    request: Request,
+    principal: Principal = Depends(require_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> list[dict[str, Any]]:
+    return list_user_companies(request.app.state.store, str(principal.user_id))
+
+
 @router.post("", status_code=201)
 async def create_tenant(
     body: CreateTenantRequest,
     request: Request,
     principal: Principal = Depends(require_role("OWNER", "ADMIN")),
     idempotency_key: str = Header(..., alias="Idempotency-Key"),
-) -> dict[str, str]:
+) -> dict[str, Any]:
     store = request.app.state.store
     req_hash = hash_payload(body.model_dump())
     cached = check_idempotency(store, str(principal.user_id), "create_tenant", idempotency_key, req_hash)
     if cached is not None:
         return cached
 
-    if body.slug in store.slugs:
-        raise ProblemDetailError(409, "SLUG_EXISTS", "Slug already exists", "Choose another workspace slug.")
-
-    tid = str(uuid.uuid4())
-    record = {"id": tid, "slug": body.slug, "name": body.name, "custody_mode": body.custody_mode}
-    store.tenants[tid] = record
-    store.slugs.add(body.slug)
-    store.memberships[(tid, str(principal.user_id))] = "OWNER"
+    record = create_company_record(
+        store=store,
+        owner_id=str(principal.user_id),
+        owner_email=principal.email,
+        name=body.name,
+        custody_mode=body.custody_mode,
+        slug=body.slug,
+    )
     save_idempotency(store, str(principal.user_id), "create_tenant", idempotency_key, req_hash, 201, record)
     return record
+
+
+@router.get("/members")
+async def list_tenant_members(
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> list[dict[str, str]]:
+    store = request.app.state.store
+    tid = str(principal.tenant_id)
+    return [
+        {
+            "user_id": uid,
+            "email": store.member_emails.get(uid, (store.users_by_id.get(uid) or {}).get("email", "")),
+            "role": role,
+        }
+        for (t, uid), role in store.memberships.items()
+        if t == tid
+    ]
 
 
 @router.post("/members", status_code=201)
 async def add_tenant_member(
     body: InviteMemberRequest,
     request: Request,
-    principal: Principal = Depends(require_role("OWNER", "ADMIN")),
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
 ) -> dict[str, str]:
-    if principal.tenant_id is None:
-        raise ProblemDetailError(400, "TENANT_REQUIRED", "Missing tenant", "Token must be scoped to a tenant.")
-    member_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, body.email))
-    request.app.state.store.memberships[(str(principal.tenant_id), member_id)] = body.role
-    return {"user_id": member_id, "tenant_id": str(principal.tenant_id), "role": body.role}
+    email_norm = body.email.strip().lower()
+    store = request.app.state.store
+    member_id = store.users_by_email.get(email_norm) or str(uuid.uuid5(uuid.NAMESPACE_DNS, email_norm))
+    store.memberships[(str(principal.tenant_id), member_id)] = body.role
+    store.member_emails[member_id] = email_norm
+    return {"user_id": member_id, "tenant_id": str(principal.tenant_id), "email": email_norm, "role": body.role}

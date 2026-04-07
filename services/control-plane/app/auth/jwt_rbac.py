@@ -33,13 +33,40 @@ def generate_dev_jwks() -> tuple[bytes, bytes]:
     return priv_pem, pub_pem
 
 
+def issue_session_jwt(
+    priv_pem: bytes,
+    issuer: str,
+    user_id: uuid.UUID,
+    email: str,
+    role: str = "OWNER",
+    tenant_id: uuid.UUID | None = None,
+) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "iss": issuer,
+        "aud": "brim-api",
+        "sub": str(user_id),
+        "email": email,
+        "role": role,
+        "tenant_id": str(tenant_id) if tenant_id else None,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(hours=8)).timestamp()),
+    }
+    return jwt.encode(payload, priv_pem, algorithm="RS256")
+
+
 def get_current_principal(
     request: Request,
     authorization: str | None = Header(default=None),
 ) -> Principal:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise ProblemDetailError(401, "UNAUTHORIZED", "Missing token", "Bearer token required.")
-    token = authorization[7:].strip()
+    token = ""
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization[7:].strip()
+    elif request.cookies.get("brim_session"):
+        token = str(request.cookies.get("brim_session", "")).strip()
+
+    if not token:
+        raise ProblemDetailError(401, "UNAUTHORIZED", "Missing token", "Authentication required.")
     pub_pem: bytes = request.app.state.jwt_pub_pem
     issuer: str = request.app.state.jwt_issuer
     try:
