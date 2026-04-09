@@ -484,3 +484,158 @@ export default function DecryptedText({
     previousRef.current = frame;
     if (effect !== 'flip' || previous.shown === frame.shown || prefersReducedMotion()) return;
     frame.revealed.forEach((revealed, index) => {
+      const node = cellsRef.current[index];
+      if (!node || typeof node.animate !== 'function' || isSpace(chars[index] ?? ' ')) return;
+      if (!revealed) {
+        node.animate(flipFrames(58 + Math.random() * 26, 0.3), {
+          duration: Math.min(step * 0.92, 240),
+          easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)'
+        });
+      } else if (previous.revealed[index] === false) {
+        node.animate(flipFrames(90, 0), {
+          duration: Math.min(Math.max(step * 7, 360), 760),
+          easing: 'cubic-bezier(0.34, 1.45, 0.64, 1)'
+        });
+      }
+    });
+  }, [frame, effect, chars, step]);
+
+  const trackPointer = (event: ReactMouseEvent<HTMLSpanElement>) => {
+    if (prefersReducedMotion()) return;
+    if (!pointerRef.current) measure();
+    pointerRef.current = { x: event.clientX, y: event.clientY };
+    ensureTicker();
+  };
+
+  const handleMouseEnter = (event: ReactMouseEvent<HTMLSpanElement>) => {
+    if (local) {
+      trackPointer(event);
+      return;
+    }
+    if (runRef.current) return;
+    startRun(true, { from: chars.map(char => isSpace(char)) });
+  };
+
+  const handleMouseMove = (event: ReactMouseEvent<HTMLSpanElement>) => {
+    if (local) trackPointer(event);
+  };
+
+  const handleMouseLeave = () => {
+    if (local) {
+      pointerRef.current = null;
+      return;
+    }
+    stopRun();
+    targetRef.current = true;
+    maskRef.current = chars.map(() => true);
+    paint();
+    if (loop && animateOn === 'inViewHover') {
+      schedule(() => engineRef.current?.startRun(false, { cycle: true }), Math.max(0, loopDelay));
+    }
+  };
+
+  const handleClick = () => {
+    if (clickMode === 'toggle') {
+      startRun(!targetRef.current);
+      return;
+    }
+    if (!targetRef.current) startRun(true);
+  };
+
+  const groups = useMemo(() => {
+    const result: Group[] = [];
+    let word: { key: number; letters: number[] } | null = null;
+    chars.forEach((char, index) => {
+      if (isSpace(char)) {
+        result.push(char);
+        word = null;
+        return;
+      }
+      if (!word) {
+        word = { key: index, letters: [] };
+        result.push(word);
+      }
+      word.letters.push(index);
+    });
+    return result;
+  }, [chars]);
+
+  const tinted = Boolean(scrambleColor);
+  const fading = effect === 'fade';
+  const flipping = effect === 'flip';
+  const settles = tinted || fading;
+
+  const glyphStyle = (index: number): CSSProperties | undefined => {
+    const squeeze = frame.squeeze[index] ?? 1;
+    return squeeze < 1 ? { transform: `scaleX(${squeeze})` } : undefined;
+  };
+
+  const cellClass = (revealed: boolean) =>
+    [revealed && !flipping ? '' : 'relative inline-block', revealed ? className : encryptedClassName]
+      .filter(Boolean)
+      .join(' ');
+
+  const cellStyle = (index: number, revealed: boolean): CSSProperties => {
+    const style: CSSProperties = {};
+    if (settles) style.transition = revealed ? SETTLE : `color 0.12s linear, opacity ${step}ms linear`;
+    if (tinted && !revealed) {
+      const amount = Math.round((frame.tint[index] ?? 1) * 100);
+      style.color = amount >= 100 ? scrambleColor : `color-mix(in srgb, ${scrambleColor} ${amount}%, currentColor)`;
+    }
+    if (fading) style.opacity = revealed ? 1 : (frame.dim[index] ?? FADE_FLOOR);
+    return style;
+  };
+
+  const animateProps = hoverable
+    ? { onMouseEnter: handleMouseEnter, onMouseMove: handleMouseMove, onMouseLeave: handleMouseLeave }
+    : animateOn === 'click'
+      ? { onClick: handleClick }
+      : {};
+
+  return (
+    <motion.span
+      ref={containerRef}
+      className={`inline-block whitespace-pre-wrap ${parentClassName}`}
+      {...animateProps}
+      {...props}
+    >
+      <span className="sr-only">{chars.join('')}</span>
+
+      <span aria-hidden="true">
+        {groups.map(group =>
+          typeof group === 'string' ? (
+            group
+          ) : (
+            <span key={group.key} className="whitespace-nowrap">
+              {group.letters.map(index => {
+                const char = chars[index];
+                const revealed = frame.revealed[index] ?? true;
+                return (
+                  <span
+                    key={index}
+                    ref={node => {
+                      cellsRef.current[index] = node;
+                    }}
+                    className={cellClass(revealed)}
+                    style={cellStyle(index, revealed)}
+                  >
+                    {revealed ? (
+                      char
+                    ) : (
+                      <>
+                        <span className="invisible">{char}</span>
+                        <span className="absolute top-0 left-1/2 -translate-x-1/2" style={glyphStyle(index)}>
+                          {frame.shown[index] ?? char}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                );
+              })}
+            </span>
+          )
+        )}
+      </span>
+    </motion.span>
+  );
+}
