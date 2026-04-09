@@ -267,3 +267,74 @@ const SpotlightCard = ({
       if (pointer.active || state.presence > 0) wake();
     };
 
+    const observer = new IntersectionObserver(entries => {
+      state.visible = entries.some(entry => entry.isIntersecting);
+      if (state.visible) wake();
+    });
+    observer.observe(root);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    document.addEventListener('pointerout', onOut);
+    root.addEventListener('pointerdown', onDown);
+    root.addEventListener('focusin', onFocusIn);
+    root.addEventListener('focusout', onFocusOut);
+    wake();
+
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('scroll', onScroll, { capture: true });
+      document.removeEventListener('pointerout', onOut);
+      root.removeEventListener('pointerdown', onDown);
+      root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+      wakeRef.current = null;
+    };
+  }, []);
+
+  return (
+    <div
+      ref={rootRef}
+      className={`${CARD}${className ? ` ${className}` : ''}`}
+      style={
+        {
+          '--spotlight-card-surface': palette.surface,
+          '--spotlight-card-border': palette.border,
+          '--spotlight-card-shadow': palette.shadow,
+          ...style
+        } as React.CSSProperties
+      }
+      {...rest}
+    >
+      <span
+        ref={lightRef}
+        className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] opacity-0"
+        aria-hidden="true"
+      />
+      <span
+        ref={grainRef}
+        className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[length:160px_160px] opacity-0 mix-blend-overlay"
+        style={{ backgroundImage: NOISE }}
+        aria-hidden="true"
+      />
+      {children}
+      <span
+        className="pointer-events-none absolute inset-0 z-[1] rounded-[inherit] p-px [background:var(--spotlight-card-border)] [-webkit-mask:linear-gradient(#000_0_0)_content-box,linear-gradient(#000_0_0)] [-webkit-mask-composite:xor] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]"
+        aria-hidden="true"
+      />
+      <span
+        ref={edgeRef}
+        className="pointer-events-none absolute inset-0 z-[1] rounded-[inherit] p-px opacity-0 [-webkit-mask:linear-gradient(#000_0_0)_content-box,linear-gradient(#000_0_0)] [-webkit-mask-composite:xor] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]"
+        aria-hidden="true"
+      />
+    </div>
+  );
+};
+
+export default SpotlightCard;
