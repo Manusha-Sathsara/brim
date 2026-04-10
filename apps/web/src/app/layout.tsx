@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { Providers } from "@/components/Providers";
 import "./globals.css";
 
 const inter = Inter({
@@ -13,8 +14,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Brim — Never spill past your limit.",
-  description: "Financial-grade AI Spend, Flow & Reliability Gateway",
+  title: "Brim — Hard spending limits for production AI",
+  description: "Enforce per-key dollar caps, stop runaway agent loops, and cut duplicate LLM costs at the API edge.",
 };
 
 export default function RootLayout({
