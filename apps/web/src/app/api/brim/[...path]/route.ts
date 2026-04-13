@@ -34,6 +34,8 @@ async function proxyRequest(request: NextRequest, context: { params: Promise<{ p
   const forwardHeaders = new Headers();
   const auth = request.headers.get("authorization");
   if (auth) forwardHeaders.set("authorization", auth);
+  const cookie = request.headers.get("cookie");
+  if (cookie) forwardHeaders.set("cookie", cookie);
   const idempotency = request.headers.get("idempotency-key");
   if (idempotency) forwardHeaders.set("idempotency-key", idempotency);
   const contentType = request.headers.get("content-type");
@@ -51,16 +53,27 @@ async function proxyRequest(request: NextRequest, context: { params: Promise<{ p
       redirect: "manual",
     });
 
+    const outHeaders = new Headers({
+      "content-type": upstream.headers.get("content-type") || "application/json",
+    });
+    const setCookies =
+      typeof upstream.headers.getSetCookie === "function"
+        ? upstream.headers.getSetCookie()
+        : upstream.headers.get("set-cookie")
+          ? [upstream.headers.get("set-cookie") as string]
+          : [];
+    for (const c of setCookies) {
+      outHeaders.append("set-cookie", c);
+    }
+
     if (upstream.status === 204) {
-      return new NextResponse(null, { status: 204 });
+      return new NextResponse(null, { status: 204, headers: outHeaders });
     }
 
     const text = await upstream.text();
     return new NextResponse(text, {
       status: upstream.status,
-      headers: {
-        "content-type": upstream.headers.get("content-type") || "application/json",
-      },
+      headers: outHeaders,
     });
   } catch {
     return NextResponse.json(
