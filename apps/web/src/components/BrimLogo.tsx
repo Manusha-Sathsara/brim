@@ -1,6 +1,10 @@
-export function BrimLogo() {
+interface BrimLogoProps {
+  compact?: boolean;
+}
+
+export function BrimLogo({ compact = false }: BrimLogoProps) {
   return (
-    <div className="flex items-center gap-3">
+    <span className="inline-flex items-center gap-2.5 select-none">
       <svg
         width="28"
         height="28"
