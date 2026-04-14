@@ -1,4 +1,5 @@
-"use client";
+import { LandingPage } from "@/components/landing/LandingPage";
+import { PageLoader } from "@/components/PageLoader";
 
 import { useState } from "react";
 import { BrimLogo } from "@/components/BrimLogo";
