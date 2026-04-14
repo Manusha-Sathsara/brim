@@ -95,11 +95,21 @@ async function apiFetch<T>(path: string, options: RequestInit = {}, token?: stri
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
-  if (options.method && options.method.toUpperCase() === "POST" && !headers.has("Idempotency-Key") && path.startsWith("/api/v1/")) {
+  if (
+    options.method &&
+    options.method.toUpperCase() === "POST" &&
+    !headers.has("Idempotency-Key") &&
+    path.startsWith("/api/v1/") &&
+    !path.startsWith("/api/v1/auth/")
+  ) {
     headers.set("Idempotency-Key", makeIdempotencyKey());
   }
 
-  const res = await fetch(`${BASE}${path}`, { ...options, headers });
+  const res = await fetch(`${BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
@@ -116,34 +126,81 @@ async function apiFetch<T>(path: string, options: RequestInit = {}, token?: stri
   return (await res.json()) as T;
 }
 
-export async function issueDevToken(email: string, role = "OWNER", tenantId?: string): Promise<string> {
-  const res = await apiFetch<{ access_token: string }>("/dev/token", {
+export async function registerUser(payload: {
+  full_name: string;
+  email: string;
+  password: string;
+  company_name?: string;
+  custody_mode?: CustodyMode;
+}): Promise<AuthSessionPayload> {
+  return apiFetch<AuthSessionPayload>("/api/v1/auth/register", {
     method: "POST",
-    body: JSON.stringify({ email, role, tenant_id: tenantId ?? null }),
+    body: JSON.stringify(payload),
   });
-  return res.access_token;
 }
 
-export async function createWorkspace(
-  token: string,
-  payload: { slug: string; name: string; custody_mode: CustodyMode },
-): Promise<TenantRecord> {
-  return apiFetch<TenantRecord>("/api/v1/tenants", { method: "POST", body: JSON.stringify(payload) }, token);
+export async function loginUser(payload: {
+  email: string;
+  password: string;
+  tenant_id?: string;
+}): Promise<AuthSessionPayload> {
+  return apiFetch<AuthSessionPayload>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function logoutUser(): Promise<void> {
+  await apiFetch("/api/v1/auth/logout", { method: "POST" });
+}
+
+export async function fetchMe(token?: string | null): Promise<AuthSessionPayload> {
+  return apiFetch<AuthSessionPayload>("/api/v1/auth/me", { method: "GET" }, token);
+}
+
+export async function switchCompany(tenantId: string, token?: string | null): Promise<AuthSessionPayload> {
+  return apiFetch<AuthSessionPayload>(
+    "/api/v1/auth/switch-company",
+    { method: "POST", body: JSON.stringify({ tenant_id: tenantId }) },
+    token,
+  );
+}
+
+export async function createCompany(
+  payload: { name: string; slug?: string; custody_mode: CustodyMode },
+  token?: string | null,
+): Promise<CompanyRecord> {
+  return apiFetch<CompanyRecord>("/api/v1/tenants", { method: "POST", body: JSON.stringify(payload) }, token);
+}
+
+export async function listCompanies(token?: string | null): Promise<CompanyRecord[]> {
+  return apiFetch<CompanyRecord[]>("/api/v1/tenants", { method: "GET" }, token);
+}
+
+export async function listTeamMembers(token?: string | null): Promise<TeamMember[]> {
+  return apiFetch<TeamMember[]>("/api/v1/tenants/members", { method: "GET" }, token);
+}
+
+export async function inviteTeamMember(
+  payload: { email: string; role: string },
+  token?: string | null,
+): Promise<TeamMember> {
+  return apiFetch<TeamMember>("/api/v1/tenants/members", { method: "POST", body: JSON.stringify(payload) }, token);
 }
 
 export async function storeVaultKey(
-  token: string,
+  token: string | null | undefined,
   payload: { provider: string; label: string; api_key: string; custom_base_url?: string | null },
 ): Promise<VaultKeySummary> {
   return apiFetch<VaultKeySummary>("/api/v1/vault/keys", { method: "POST", body: JSON.stringify(payload) }, token);
 }
 
-export async function listVaultKeys(token: string): Promise<VaultKeySummary[]> {
+export async function listVaultKeys(token?: string | null): Promise<VaultKeySummary[]> {
   return apiFetch<VaultKeySummary[]>("/api/v1/vault/keys", { method: "GET" }, token);
 }
 
 export async function createVirtualKey(
-  token: string,
+  token: string | null | undefined,
   payload: {
     name: string;
     daily_cap_microcents: number;
@@ -174,33 +231,36 @@ export async function createVirtualKey(
   );
 }
 
-export async function listVirtualKeys(token: string): Promise<VirtualKeySummary[]> {
+export async function listVirtualKeys(token?: string | null): Promise<VirtualKeySummary[]> {
   return apiFetch<VirtualKeySummary[]>("/api/v1/virtual-keys", { method: "GET" }, token);
 }
 
-export async function revokeVirtualKey(token: string, vkId: string): Promise<void> {
+export async function revokeVirtualKey(token: string | null | undefined, vkId: string): Promise<void> {
   await apiFetch(`/api/v1/virtual-keys/${vkId}/revoke`, { method: "POST" }, token);
 }
 
-export async function fetchUsageEvents(token: string, limit = 25): Promise<{ events: UsageEventItem[] }> {
+export async function fetchUsageEvents(token?: string | null, limit = 50): Promise<{ events: UsageEventItem[] }> {
   return apiFetch<{ events: UsageEventItem[] }>(`/api/v1/usage/events?limit=${limit}`, { method: "GET" }, token);
 }
 
 export async function fetchUsageSummary(
-  token: string,
+  token?: string | null,
   groupBy: "virtual_key" | "model" | "day" = "virtual_key",
 ): Promise<{ rollups: UsageSummaryRow[] }> {
   return apiFetch<{ rollups: UsageSummaryRow[] }>(`/api/v1/usage/summary?group_by=${groupBy}`, { method: "GET" }, token);
 }
 
 export async function indexRagContext(
-  token: string,
+  token: string | null | undefined,
   payload: { source_type: "ARCH_DOC" | "PR_DEPLOY" | "ANOMALY_SUMMARY"; source_ref: string; content: string },
 ): Promise<{ chunk_id: string; source_ref: string }> {
   return apiFetch("/api/v1/rag/docs", { method: "POST", body: JSON.stringify(payload) }, token);
 }
 
-export async function investigateSpike(token: string, question: string): Promise<RagInvestigationResult> {
+export async function investigateSpike(
+  token: string | null | undefined,
+  question: string,
+): Promise<RagInvestigationResult> {
   return apiFetch("/api/v1/rag/investigate", { method: "POST", body: JSON.stringify({ question, time_window_hours: 24 }) }, token);
 }
 
