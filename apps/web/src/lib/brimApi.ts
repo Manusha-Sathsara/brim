@@ -1,10 +1,31 @@
 export type CustodyMode = "ZERO_CUSTODY" | "ENVELOPE_VAULT" | "BYOC_SELF_HOSTED";
 
-export interface TenantRecord {
+export interface UserProfile {
+  id: string;
+  full_name: string;
+  email: string;
+}
+
+export interface CompanyRecord {
   id: string;
   slug: string;
   name: string;
   custody_mode: CustodyMode;
+  role?: string;
+}
+
+export interface AuthSessionPayload {
+  access_token?: string;
+  user: UserProfile;
+  active_tenant_id: string | null;
+  role?: string;
+  companies: CompanyRecord[];
+}
+
+export interface TeamMember {
+  user_id: string;
+  email: string;
+  role: string;
 }
 
 export interface VaultKeySummary {
@@ -66,7 +87,7 @@ function makeIdempotencyKey(): string {
   return `idem-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-async function apiFetch<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
+async function apiFetch<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
