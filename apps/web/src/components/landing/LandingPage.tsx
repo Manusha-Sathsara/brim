@@ -82,3 +82,35 @@ export function LandingPage() {
   const bentoLeftY = useTransform(heroScroll, [0, 1], [0, -24]);
   const bentoRightY = useTransform(heroScroll, [0, 1], [0, 24]);
 
+  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * 100;
+    const py = ((e.clientY - rect.top) / rect.height) * 100;
+    setPointer({
+      x: px,
+      y: py,
+      nx: (px - 50) / 50,
+      ny: (py - 50) / 50,
+    });
+  };
+
+  const runLoopSimulation = () => {
+    setSimCount((prev) => (prev >= 7 ? 1 : prev + 1));
+  };
+
+  const savedUsd = simCount >= 7 ? 42.1 : Number((simCount * 0.42).toFixed(2));
+
+  return (
+    <div className="min-h-screen bg-[#FAFAFA] text-[#171717] dark:bg-[#0E0F11] dark:text-[#EDEDED]">
+      {/* Responsive Navbar */}
+      <header className="sticky top-0 z-40 border-b border-black/10 bg-[#FAFAFA]/85 backdrop-blur-md dark:border-white/10 dark:bg-[#0E0F11]/85">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="text-current">
+            <BrimLogo />
+          </Link>
+
+          <nav className="hidden items-center gap-7 text-sm text-[#525252] dark:text-[#A1A1A6] md:flex">
+            <a href="#playground" className="transition-colors hover:text-current">How it works</a>
+            <a href="#architecture" className="transition-colors hover:text-current">Architecture</a>
+            <a href="#security" className="transition-colors hover:text-current">Security</a>
+            <a href="#pricing" className="transition-colors hover:text-current">Pricing</a>
