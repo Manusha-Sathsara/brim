@@ -114,3 +114,194 @@ export function LandingPage() {
             <a href="#architecture" className="transition-colors hover:text-current">Architecture</a>
             <a href="#security" className="transition-colors hover:text-current">Security</a>
             <a href="#pricing" className="transition-colors hover:text-current">Pricing</a>
+            <a href="#faq" className="transition-colors hover:text-current">FAQ</a>
+          </nav>
+
+          <div className="hidden items-center gap-3 md:flex">
+            <ThemeToggle />
+            <Link href="/login" className="px-3 py-1.5 text-sm text-[#525252] transition-colors hover:text-current dark:text-[#A1A1A6]">
+              Log in
+            </Link>
+            <Link
+              href="/signup"
+              className="rounded-lg bg-[#171717] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-black dark:bg-[#EDEDED] dark:text-[#0E0F11] dark:hover:bg-white"
+            >
+              Start free
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle />
+            <button
+              type="button"
+              aria-label="Toggle menu"
+              onClick={() => setMobileOpen((o) => !o)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-black/15 text-current dark:border-white/10"
+            >
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        {mobileOpen && (
+          <div className="border-t border-black/10 bg-[#FAFAFA] px-4 py-4 dark:border-white/10 dark:bg-[#0E0F11] md:hidden">
+            <div className="flex flex-col gap-3 text-sm text-[#525252] dark:text-[#A1A1A6]">
+              <a href="#playground" onClick={() => setMobileOpen(false)}>How it works</a>
+              <a href="#architecture" onClick={() => setMobileOpen(false)}>Architecture</a>
+              <a href="#security" onClick={() => setMobileOpen(false)}>Security</a>
+              <a href="#pricing" onClick={() => setMobileOpen(false)}>Pricing</a>
+              <a href="#faq" onClick={() => setMobileOpen(false)}>FAQ</a>
+              <div className="mt-2 flex items-center gap-3 border-t border-black/10 pt-3 dark:border-white/10">
+                <Link href="/login" className="text-sm text-current">Log in</Link>
+                <Link
+                  href="/signup"
+                  className="ml-auto rounded-lg bg-[#171717] px-4 py-2 text-sm font-medium text-white dark:bg-[#EDEDED] dark:text-[#0E0F11]"
+                >
+                  Start free
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Band 1: Hero (Adapts to global Dark/Light theme) with Mouse-Reactive Glow, 3D Vessel & Parallax Cards */}
+      <section
+        ref={heroRef}
+        onMouseMove={handleMouseMove}
+        className="relative overflow-hidden bg-[#FAFAFA] pb-24 pt-14 text-[#171717] dark:bg-[#0E0F11] dark:text-[#EDEDED] sm:pb-32 sm:pt-20"
+      >
+        {/* Subtle cursor-reactive emerald + ambient light glow */}
+        <div
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{
+            background: `radial-gradient(560px circle at ${pointer.x}% ${pointer.y}%, rgba(16, 185, 129, 0.14), transparent 65%)`,
+          }}
+        />
+        {/* Crisp monochrome architectural grid */}
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.12] dark:opacity-[0.18]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(128,128,128,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.18) 1px, transparent 1px)",
+            backgroundSize: "48px 48px",
+          }}
+        />
+
+        <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12">
+          {/* Left Hero Typography — NO pill above headline */}
+          <div className="lg:col-span-6">
+            <motion.h1
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+              className="text-4xl font-medium tracking-[-0.03em] text-current sm:text-6xl lg:text-[64px] lg:leading-[1.04]"
+            >
+              Hard spending limits for production AI
+            </motion.h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.08 }}
+              className="mt-5 max-w-xl text-base leading-relaxed text-[#525252] dark:text-[#A1A1A6] sm:text-lg"
+            >
+              Enforce strict per-key dollar caps, cut duplicate prompts with CPU semantic caching, and kill runaway agent loops at the API edge before your bill spikes.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.14 }}
+              className="mt-8 flex flex-wrap items-center gap-3.5"
+            >
+              <Link
+                href="/signup"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#171717] px-5 text-sm font-medium text-white transition-colors hover:bg-black dark:bg-[#EDEDED] dark:text-[#0E0F11] dark:hover:bg-white"
+              >
+                Start free
+                <ArrowRight className="h-4 w-4 stroke-[1.75]" />
+              </Link>
+              <a
+                href="#playground"
+                className="inline-flex h-11 items-center gap-2 rounded-lg border border-black/15 bg-black/[0.03] px-5 text-sm font-medium text-current transition-colors hover:border-black/30 dark:border-white/15 dark:bg-white/[0.04] dark:hover:border-white/30"
+              >
+                <Play className="h-3.5 w-3.5 stroke-[1.75] text-[#10B981]" />
+                View live demo
+              </a>
+            </motion.div>
+
+            <p className="mt-8 font-mono-tabular text-xs text-[#85858B]">
+              Drop-in OpenAI SDK · Anthropic · Gemini · Groq · Self-hosted Ollama
+            </p>
+          </div>
+
+          {/* Right Hero Stage: 3D Vessel + Scroll-Parallax Layered Brim Tool Cards */}
+          <div className="relative lg:col-span-6">
+            <motion.div style={{ y: vesselY }} className="relative">
+              <HeroVessel3D pointerX={pointer.nx} pointerY={pointer.ny} />
+            </motion.div>
+
+            {/* Parallax Floating Cards */}
+            <motion.div
+              style={{ y: cardsY }}
+              className="mt-4 grid grid-cols-1 gap-3 sm:mt-0 sm:block"
+            >
+              <div className="sm:absolute sm:left-0 sm:top-4 sm:w-64">
+                <TiltedCard rotateAmplitude={8} scaleOnHover={1.03} glare={0.25} radius={12}>
+                  <div className="poly-chamfer border border-white/12 bg-[#16171A]/95 p-3.5 backdrop-blur">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#EDEDED]">
+                        <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+                        Brim Meter
+                      </span>
+                      <span className="font-mono-tabular text-[#A1A1A6]">support-bot</span>
+                    </div>
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full w-[77%] rounded-full bg-[#10B981]" />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between font-mono-tabular text-xs">
+                      <span className="text-[#EDEDED]">
+                        $<CountUp to={38.4} decimals={2} duration={1.4} /> / $50.00
+                      </span>
+                      <span className="text-[#10B981]">CAP ACTIVE</span>
+                    </div>
+                  </div>
+                </TiltedCard>
+              </div>
+
+              <div className="sm:absolute sm:right-0 sm:top-32 sm:w-72">
+                <TiltedCard rotateAmplitude={8} scaleOnHover={1.03} glare={0.25} radius={12}>
+                  <div className="poly-chamfer border border-white/12 bg-[#16171A]/95 p-3.5 backdrop-blur">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#EDEDED]">
+                      <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
+                      <span>Loop Breaker</span>
+                    </div>
+                    <p className="mt-1.5 font-mono-tabular text-xs text-[#EF4444]">
+                      <DecryptedText text="429 LOOP_DETECTED · CALL #07" animateOn="view" speed={25} />
+                    </p>
+                    <p className="mt-1 font-mono-tabular text-xs text-[#10B981]">
+                      $42.10 saved · 9 ms intercept
+                    </p>
+                  </div>
+                </TiltedCard>
+              </div>
+
+              <div className="sm:absolute sm:bottom-2 sm:left-8 sm:w-72">
+                <div className="poly-chamfer border border-white/12 bg-[#111214]/95 p-3.5 shadow-2xl backdrop-blur">
+                  <div className="mb-1.5 flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#85858B]">
+                    <span className="h-2 w-2 rounded-full bg-white/25" />
+                    <span className="h-2 w-2 rounded-full bg-white/25" />
+                    <span className="ml-1">config.py</span>
+                  </div>
+                  <pre className="overflow-x-auto font-mono-tabular text-[11px] leading-relaxed text-[#EDEDED]">
+                    <code>{`client = OpenAI(\n  base_url="https://api.brim.dev/v1"\n)`}</code>
+                  </pre>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* Band 2: Polygonal Light Contrast Band — Word-by-Word Reading Highlight + Interactive Playground */}
