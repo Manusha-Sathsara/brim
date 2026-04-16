@@ -1,25 +1,64 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #0B0F14;
-  --bg-surface: #121821;
-  --bg-elevated: #1A222E;
-  --border-subtle: #243040;
-  --text-primary: #F1F5F9;
-  --text-secondary: #94A3B8;
-  --brand-emerald: #10B981;
-  --signal-amber: #F59E0B;
-  --signal-crimson: #EF4444;
-  --signal-cyan: #06B6D4;
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --border-subtle: rgba(23, 23, 23, 0.1);
+  --text-primary: #171717;
+  --text-secondary: #525252;
+  --text-muted: #737373;
+  --brand-emerald: #10b981;
+  --signal-amber: #f59e0b;
+  --signal-crimson: #ef4444;
+  --signal-cyan: #06b6d4;
+}
+
+.dark {
+  --bg-canvas: #141415;
+  --bg-surface: #19191b;
+  --bg-elevated: #232325;
+  --border-subtle: rgba(237, 237, 237, 0.09);
+  --text-primary: #ededed;
+  --text-secondary: #a1a1a6;
+  --text-muted: #85858b;
+  --brand-emerald: #10b981;
+  --signal-amber: #f59e0b;
+  --signal-crimson: #ef4444;
+  --signal-cyan: #06b6d4;
 }
 
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
 }
 
 .font-mono-tabular {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* Architectural polygonal section cuts & chamfered cards */
+.poly-section-top-right {
+  clip-path: polygon(0 44px, 100% 0, 100% 100%, 0 100%);
+}
+
+.poly-section-top-left {
+  clip-path: polygon(0 0, 100% 44px, 100% 100%, 0 100%);
+}
+
+.poly-chamfer {
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+}
+
+@media (max-width: 768px) {
+  .poly-section-top-right {
+    clip-path: polygon(0 24px, 100% 0, 100% 100%, 0 100%);
+  }
+  .poly-section-top-left {
+    clip-path: polygon(0 0, 100% 24px, 100% 100%, 0 100%);
+  }
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { Providers } from "@/components/Providers";
 import "./globals.css";
 
 const inter = Inter({
@@ -13,8 +14,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Brim — Never spill past your limit.",
-  description: "Financial-grade AI Spend, Flow & Reliability Gateway",
+  title: "Brim — Hard spending limits for production AI",
+  description: "Enforce per-key dollar caps, stop runaway agent loops, and cut duplicate LLM costs at the API edge.",
 };
 
 export default function RootLayout({
@@ -23,9 +24,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="min-h-screen bg-[#0B0F14] text-[#F1F5F9] antialiased selection:bg-[#10B981]/20 selection:text-[#10B981]">
-        {children}
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable}`}>
+      <body className="min-h-screen antialiased selection:bg-[#10B981]/20 selection:text-[#10B981]">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
