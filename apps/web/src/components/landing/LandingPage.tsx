@@ -305,3 +305,80 @@ export function LandingPage() {
       </section>
 
       {/* Band 2: Polygonal Light Contrast Band — Word-by-Word Reading Highlight + Interactive Playground */}
+      <section
+        id="playground"
+        className="poly-section-top-right -mt-10 bg-[#FAFAFA] pb-24 pt-24 text-[#171717] dark:bg-[#F5F5F7]"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="mx-auto max-w-4xl pb-16">
+            <ScrollReadingText
+              text="Every AI team starts with a single API key and a hope. Then one silent retry loop drains four thousand dollars before Monday morning. Brim places a deterministic financial circuit breaker in front of every call."
+              className="text-2xl font-medium sm:text-4xl"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Code Switcher */}
+            <div className="poly-chamfer border border-black/10 bg-white p-6 shadow-sm lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-4">
+                <div>
+                  <h2 className="text-base font-medium text-[#171717]">Interactive Edge Playground</h2>
+                  <p className="text-xs text-[#525252]">Two lines of config, zero SDK lock-in</p>
+                </div>
+                <div className="flex rounded-lg border border-black/10 bg-[#F4F4F5] p-0.5 text-xs">
+                  {(["Python", "TypeScript", "curl"] as CodeLang[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setLang(t)}
+                      className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                        lang === t ? "bg-white text-[#171717] shadow-xs" : "text-[#525252] hover:text-[#171717]"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <pre className="mt-4 overflow-x-auto rounded-lg border border-black/10 bg-[#FAFAFA] p-4 font-mono-tabular text-xs leading-relaxed text-[#171717]">
+                <code>{PLAYGROUND_SNIPPETS[lang]}</code>
+              </pre>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={runLoopSimulation}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#171717] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-black"
+                >
+                  <Play className="h-3.5 w-3.5 text-[#10B981]" />
+                  {simCount >= 7 ? "Reset loop simulator" : `Simulate agent retry (${simCount}/7)`}
+                </button>
+                <span className="font-mono-tabular text-xs text-[#525252]">
+                  {simCount >= 7 ? "Call #7 intercepted in 4 ms" : "Click to fire identical prompt retries"}
+                </span>
+              </div>
+            </div>
+
+            {/* Live Edge Response Card */}
+            <div className="poly-chamfer flex flex-col justify-between border border-black/10 bg-white p-6 shadow-sm lg:col-span-5">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#525252]">Simulated Edge Outcome</span>
+                  <span className="font-mono-tabular text-xs text-[#10B981]">11 ms overhead</span>
+                </div>
+
+                <div className="mt-4 font-mono-tabular text-4xl font-medium text-[#171717]">
+                  $<NumberFlow value={savedUsd} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
+                </div>
+                <p className="mt-1 text-xs text-[#525252]">Prevented spend in current simulation</p>
+              </div>
+
+              <div
+                className={`mt-6 rounded-lg border p-4 font-mono-tabular text-xs ${
+                  simCount >= 7
+                    ? "border-[#EF4444]/30 bg-[#EF4444]/5 text-[#B91C1C]"
+                    : "border-[#10B981]/30 bg-[#10B981]/5 text-[#047857]"
+                }`}
+              >
+                {simCount === 0 && "IDLE — Ready to meter incoming OpenAI calls"}
+                {simCount > 0 && simCount < 7 && `200 OK — Call #${simCount}/6 allowed (${simCount * 142} tokens metered)`}
+                {simCount >= 7 && "429 LOOP_DETECTED — Sliding window (6 / 20s) tripped. Runaway agent stopped."}
