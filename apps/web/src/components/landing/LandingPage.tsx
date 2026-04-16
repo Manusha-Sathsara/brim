@@ -382,3 +382,303 @@ export function LandingPage() {
                 {simCount === 0 && "IDLE — Ready to meter incoming OpenAI calls"}
                 {simCount > 0 && simCount < 7 && `200 OK — Call #${simCount}/6 allowed (${simCount * 142} tokens metered)`}
                 {simCount >= 7 && "429 LOOP_DETECTED — Sliding window (6 / 20s) tripped. Runaway agent stopped."}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Band 3: Polygonal Dark Bento Band with Mouse-Reactive SpotlightCards & Parallax */}
+      <section
+        id="architecture"
+        className="poly-section-top-left -mt-10 bg-[#111214] pb-24 pt-24 text-[#EDEDED]"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="max-w-2xl">
+            <h2 className="text-3xl font-medium tracking-tight text-[#EDEDED] sm:text-4xl">
+              Engineered before the invoice hits
+            </h2>
+            <p className="mt-3 text-sm text-[#A1A1A6] sm:text-base">
+              Four runtime guardrails working together in one lightweight proxy.
+            </p>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-12">
+            <motion.div style={{ y: bentoLeftY }} className="md:col-span-7">
+              <SpotlightCard theme="dark" spotlightColor="rgba(16, 185, 129, 0.22)" className="h-full p-6">
+                <div className="flex items-center gap-2.5 text-sm font-medium text-[#EDEDED]">
+                  <Activity className="h-4 w-4 text-[#10B981]" />
+                  <span>Atomic Redis Lua Dual Caps</span>
+                </div>
+                <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-[#A1A1A6]">
+                  Every virtual key reserves worst-case tokens atomically in Redis before touching OpenAI, reconciling actual SSE usage mid-stream even if the client disconnects.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-4 border-t border-white/10 pt-4 font-mono-tabular text-xs text-[#A1A1A6]">
+                  <span>0 overspend races</span>
+                  <span>Daily + Monthly caps</span>
+                  <span>Instant revocation</span>
+                </div>
+              </SpotlightCard>
+            </motion.div>
+
+            <motion.div style={{ y: bentoRightY }} className="md:col-span-5">
+              <SpotlightCard theme="dark" spotlightColor="rgba(16, 185, 129, 0.22)" className="h-full p-6">
+                <div className="flex items-center gap-2.5 text-sm font-medium text-[#EDEDED]">
+                  <Cpu className="h-4 w-4 text-[#10B981]" />
+                  <span>Two-Tier Semantic Cache</span>
+                </div>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#A1A1A6]">
+                  Exact Valkey hashes plus CPU-only ONNX embeddings (<code className="font-mono-tabular text-[#EDEDED]">bge-small</code>) partitioned in <code className="font-mono-tabular text-[#EDEDED]">pgvector</code> serve repeat prompts in &lt;20 ms at $0.00.
+                </p>
+              </SpotlightCard>
+            </motion.div>
+
+            <div className="md:col-span-5">
+              <SpotlightCard theme="dark" spotlightColor="rgba(16, 185, 129, 0.22)" className="h-full p-6">
+                <div className="flex items-center gap-2.5 text-sm font-medium text-[#EDEDED]">
+                  <Layers className="h-4 w-4 text-[#10B981]" />
+                  <span>Circuit-Breaker Failover</span>
+                </div>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#A1A1A6]">
+                  Trips automatically on upstream 429/5xx spikes and routes cleanly to your backup Gemini, Groq, or Ollama target.
+                </p>
+              </SpotlightCard>
+            </div>
+
+            <div className="md:col-span-7">
+              <SpotlightCard theme="dark" spotlightColor="rgba(6, 182, 212, 0.22)" className="h-full p-6">
+                <div className="flex items-center gap-2.5 text-sm font-medium text-[#EDEDED]">
+                  <Sparkles className="h-4 w-4 text-[#06B6D4]" />
+                  <span>Hybrid RAG Spike Assistant</span>
+                </div>
+                <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-[#A1A1A6]">
+                  Correlates deploy PR notes with anomaly telemetry via tenant-isolated pgvector + BM25 hybrid retrieval—every root-cause claim carries a verifiable verbatim quote.
+                </p>
+              </SpotlightCard>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Band 4: Polygonal Light Trust & Custody Section */}
+      <section
+        id="security"
+        className="poly-section-top-right -mt-10 bg-white pb-24 pt-24 text-[#171717]"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="max-w-2xl">
+            <h2 className="text-3xl font-medium tracking-tight sm:text-4xl">
+              Zero-trust key custody from day one
+            </h2>
+            <p className="mt-3 text-sm text-[#525252] sm:text-base">
+              Pick the exact level of control your security team requires. Never lose sleep over master credentials.
+            </p>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {[
+              {
+                icon: KeyRound,
+                title: "Zero-Custody Pass-Through",
+                desc: "Brim never stores your provider key. Forward upstream secrets per-call in RAM only.",
+                bullets: ["Zero database secret storage", "Works with existing sk-... keys", "Drop-in header support"],
+              },
+              {
+                icon: Lock,
+                title: "Envelope Vault (RSA-OAEP)",
+                desc: "Control plane wraps keys using a public KEK; only the proxy container unwraps inside ephemeral RAM.",
+                bullets: ["Powers revocable brm_vk_ keys", "Per-tenant AES-GCM AAD binding", "Never returned by any GET API"],
+              },
+              {
+                icon: ShieldAlert,
+                title: "Self-Hosted BYOC Proxy",
+                desc: "Deploy the stateless Brim proxy image inside your private VPC—prompts never touch Brim cloud.",
+                bullets: ["Private VPC container", "Anonymous telemetry rollups", "Local Redis + Postgres support"],
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} className="poly-chamfer border border-black/10 bg-[#FAFAFA] p-6">
+                  <Icon className="h-5 w-5 stroke-[1.5] text-[#10B981]" />
+                  <h3 className="mt-4 text-base font-medium text-[#171717]">{item.title}</h3>
+                  <p className="mt-2 text-sm text-[#525252]">{item.desc}</p>
+                  <ul className="mt-4 space-y-2 border-t border-black/10 pt-4 text-xs text-[#525252]">
+                    {item.bullets.map((b) => (
+                      <li key={b} className="flex items-center gap-2">
+                        <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Band 5: Polygonal Dark Pricing Section */}
+      <section
+        id="pricing"
+        className="poly-section-top-left -mt-10 bg-[#0F1012] pb-24 pt-24 text-[#EDEDED]"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-3xl font-medium tracking-tight sm:text-4xl">Predictable pricing</h2>
+              <p className="mt-2 text-sm text-[#A1A1A6]">Start free locally or on cloud. Upgrade as volume scales.</p>
+            </div>
+            <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#19191B] p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setAnnual(false)}
+                className={`rounded-md px-3 py-1.5 font-medium ${!annual ? "bg-[#232325] text-white" : "text-[#A1A1A6]"}`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnnual(true)}
+                className={`rounded-md px-3 py-1.5 font-medium ${annual ? "bg-[#10B981] text-[#0E0F11]" : "text-[#A1A1A6]"}`}
+              >
+                Annual (Save 20%)
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {[
+              {
+                name: "Starter",
+                price: "$0",
+                period: "forever",
+                features: ["100k metered requests / mo", "Zero-Custody & Vault keys", "Loop Breaker + Daily caps", "Local Docker Compose"],
+                cta: "Start free",
+                featured: false,
+              },
+              {
+                name: "Growth",
+                price: annual ? "$39" : "$49",
+                period: "/ month",
+                features: ["10M metered requests / mo", "Two-tier semantic cache", "5 team seats + RBAC", "RAG Spike Assistant + CI Gate"],
+                cta: "Start 14-day trial",
+                featured: true,
+              },
+              {
+                name: "Enterprise",
+                price: "Custom",
+                period: "dedicated SLA",
+                features: ["Unlimited proxy volume", "Self-hosted BYOC VPC", "Custom OIDC / SAML SSO", "Dedicated telemetry cluster"],
+                cta: "Contact sales",
+                featured: false,
+              },
+            ].map((plan) => (
+              <TiltedCard key={plan.name} rotateAmplitude={6} scaleOnHover={1.02} glare={0.18} radius={16}>
+                <div
+                  className={`flex h-full flex-col justify-between rounded-2xl border p-6 ${
+                    plan.featured
+                      ? "border-[#10B981]/60 bg-[#161A19]"
+                      : "border-white/10 bg-[#16171A]"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-base font-medium text-[#EDEDED]">{plan.name}</h3>
+                      {plan.featured && (
+                        <span className="font-mono-tabular text-xs text-[#10B981]">Recommended</span>
+                      )}
+                    </div>
+                    <div className="mt-4 flex items-baseline gap-2">
+                      <span className="font-mono-tabular text-4xl font-medium text-white">{plan.price}</span>
+                      <span className="text-xs text-[#A1A1A6]">{plan.period}</span>
+                    </div>
+                    <ul className="mt-6 space-y-2.5 text-sm text-[#A1A1A6]">
+                      {plan.features.map((f) => (
+                        <li key={f} className="flex items-center gap-2">
+                          <Check className="h-4 w-4 shrink-0 text-[#10B981]" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <Link
+                    href="/signup"
+                    className={`mt-8 inline-flex h-10 w-full items-center justify-center rounded-lg text-sm font-medium transition-colors ${
+                      plan.featured
+                        ? "bg-[#10B981] text-[#0E0F11] hover:bg-[#10B981]/90"
+                        : "border border-white/15 bg-white/[0.04] text-[#EDEDED] hover:bg-white/[0.08]"
+                    }`}
+                  >
+                    {plan.cta}
+                  </Link>
+                </div>
+              </TiltedCard>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Band 6: Polygonal Light FAQ + Footer */}
+      <section
+        id="faq"
+        className="poly-section-top-right -mt-10 bg-[#FAFAFA] pb-16 pt-24 text-[#171717]"
+      >
+        <div className="mx-auto max-w-4xl px-4 sm:px-6">
+          <h2 className="text-3xl font-medium tracking-tight sm:text-4xl">Frequently asked questions</h2>
+          <div className="mt-8 divide-y divide-black/10 border-y border-black/10">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q} className="py-4">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex w-full items-center justify-between gap-4 text-left text-sm font-medium text-[#171717] sm:text-base"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#525252] transition-transform ${isOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {isOpen && <p className="mt-2.5 text-sm leading-relaxed text-[#525252]">{item.a}</p>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <footer className="mx-auto mt-20 max-w-7xl border-t border-black/10 px-4 pt-10 sm:px-6">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+            <div className="col-span-2 sm:col-span-1">
+              <BrimLogo />
+              <p className="mt-2 text-xs text-[#525252]">Never spill past your limit.</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-[#171717]">Product</p>
+              <ul className="mt-3 space-y-2 text-xs text-[#525252]">
+                <li><a href="#playground">Playground</a></li>
+                <li><a href="#pricing">Pricing</a></li>
+                <li><Link href="/docs">Docs</Link></li>
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-[#171717]">Trust</p>
+              <ul className="mt-3 space-y-2 text-xs text-[#525252]">
+                <li><Link href="/security">Security</Link></li>
+                <li><Link href="/status">Status</Link></li>
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-[#171717]">Workspace</p>
+              <ul className="mt-3 space-y-2 text-xs text-[#525252]">
+                <li><Link href="/login">Log in</Link></li>
+                <li><Link href="/signup">Start free</Link></li>
+                <li><Link href="/app">Dashboard</Link></li>
+              </ul>
+            </div>
+          </div>
+        </footer>
+      </section>
+    </div>
+  );
+}
