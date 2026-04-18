@@ -4,23 +4,28 @@ interface BrimMeterProps {
   virtualKeys: VirtualKeySummary[];
   events: UsageEventItem[];
   summary: UsageSummaryRow[];
-  onRevoke: (vkId: string) => void;
+  onRevoke?: (vkId: string) => void;
+  compact?: boolean;
 }
 
-export function BrimMeter({ virtualKeys, events, summary, onRevoke }: BrimMeterProps) {
+export function BrimMeter({ virtualKeys, events, summary, onRevoke, compact = false }: BrimMeterProps) {
   return (
     <section
       data-testid="brim-meter-list"
-      className="rounded-lg border border-[#243040] bg-[#121821] p-5"
+      className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]"
     >
-      <div className="flex items-center justify-between border-b border-[#243040] pb-3">
+      <div className="flex items-center justify-between border-b border-black/10 pb-3 dark:border-white/10">
         <div>
-          <h2 className="text-sm font-semibold text-[#F1F5F9]">Brim Meter — Virtual Key Caps</h2>
-          <p className="text-xs text-[#94A3B8]">
-            Atomic Redis Lua reservation gauges (80% amber warning, 100% hard stop)
-          </p>
+          <h2 className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">
+            {compact ? "Active Brim Meters" : "Brim Meter — Virtual Key Caps"}
+          </h2>
+          {!compact && (
+            <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">
+              Atomic Redis Lua caps (amber at 80%, crimson hard stop at 100%)
+            </p>
+          )}
         </div>
-        <span className="font-mono-tabular text-xs text-[#94A3B8]">
+        <span className="font-mono-tabular text-xs text-[#737373] dark:text-[#85858B]">
           {virtualKeys.length} {virtualKeys.length === 1 ? "key" : "keys"}
         </span>
       </div>
