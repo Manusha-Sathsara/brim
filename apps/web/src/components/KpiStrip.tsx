@@ -57,18 +57,18 @@ export function KpiStrip({ events, summary }: KpiStripProps) {
   ];
 
   return (
-    <section aria-label="Spend Telemetry KPIs" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section aria-label="Spend Telemetry KPIs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {cards.map((card) => (
         <div
           key={card.testId}
           data-testid={card.testId}
-          className="rounded-lg border border-[#243040] bg-[#121821] p-4"
+          className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]"
         >
-          <p className="text-xs font-medium text-[#94A3B8]">{card.label}</p>
-          <p className={`mt-1.5 font-mono-tabular text-2xl font-semibold tracking-tight ${card.accent}`}>
+          <p className="text-xs font-medium text-[#525252] dark:text-[#A1A1A6]">{card.label}</p>
+          <p className={`mt-2 font-mono-tabular text-3xl font-medium tracking-tight ${card.accent}`}>
             {card.value}
           </p>
-          <p className="mt-1 text-xs text-[#94A3B8]">{card.sub}</p>
+          <p className="mt-1.5 text-xs text-[#737373] dark:text-[#85858B]">{card.sub}</p>
         </div>
       ))}
     </section>
