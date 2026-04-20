@@ -45,19 +45,19 @@ export function QuickstartCard({ virtualKey, custodyMode, proxyBaseUrl }: Quicks
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard unavailable in non-HTTPS contexts
+      // clipboard unavailable
     }
   };
 
   return (
     <section
       data-testid="quickstart-card"
-      className="rounded-lg border border-[#243040] bg-[#121821] p-5"
+      className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#243040] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3 dark:border-white/10">
         <div>
-          <h2 className="text-sm font-semibold text-[#F1F5F9]">2-Line Quickstart</h2>
-          <p className="text-xs text-[#94A3B8]">Drop-in OpenAI-compatible SDK diff (&lt; 2 min setup)</p>
+          <h2 className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">2-Line Quickstart</h2>
+          <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">Drop-in OpenAI-compatible SDK snippet</p>
         </div>
         <div className="flex items-center gap-1 rounded border border-[#243040] bg-[#0B0F14] p-0.5">
           {(["Python", "TypeScript", "curl"] as Lang[]).map((tab) => (
