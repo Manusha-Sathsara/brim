@@ -77,14 +77,14 @@ export function QuickstartCard({ virtualKey, custodyMode, proxyBaseUrl }: Quicks
         </div>
       </div>
 
-      <div className="relative mt-3 rounded border border-[#243040] bg-[#0B0F14] p-3.5">
-        <pre className="overflow-x-auto font-mono-tabular text-xs leading-relaxed text-[#F1F5F9]">
+      <div className="mt-3 rounded-lg border border-black/10 bg-[#FAFAFA] p-4 dark:border-white/10 dark:bg-[#141415]">
+        <pre className="overflow-x-auto font-mono-tabular text-xs leading-relaxed text-[#171717] dark:text-[#EDEDED]">
           <code>{snippets[lang]}</code>
         </pre>
         <button
           type="button"
           onClick={handleCopy}
-          className="mt-2 rounded border border-[#243040] bg-[#1A222E] px-2.5 py-1 text-xs text-[#94A3B8] hover:border-[#10B981] hover:text-[#10B981]"
+          className="mt-3 rounded-md border border-black/10 bg-white px-2.5 py-1 text-xs text-[#525252] hover:border-[#10B981] hover:text-[#10B981] dark:border-white/10 dark:bg-[#232325] dark:text-[#A1A1A6]"
         >
           {copied ? "Copied" : "Copy Snippet"}
         </button>
