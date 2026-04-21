@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { indexRagContext, investigateSpike, RagInvestigationResult } from "@/lib/brimApi";
 
 interface SpikeInvestigatorProps {
-  token: string | null;
+  token?: string | null;
 }
 
 export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
