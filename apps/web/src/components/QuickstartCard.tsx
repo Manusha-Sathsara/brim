@@ -59,16 +59,16 @@ export function QuickstartCard({ virtualKey, custodyMode, proxyBaseUrl }: Quicks
           <h2 className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">2-Line Quickstart</h2>
           <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">Drop-in OpenAI-compatible SDK snippet</p>
         </div>
-        <div className="flex items-center gap-1 rounded border border-[#243040] bg-[#0B0F14] p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-black/10 bg-[#F4F4F5] p-0.5 dark:border-white/10 dark:bg-[#141415]">
           {(["Python", "TypeScript", "curl"] as Lang[]).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setLang(tab)}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 lang === tab
-                  ? "bg-[#1A222E] text-[#10B981]"
-                  : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                  ? "bg-white text-[#171717] shadow-xs dark:bg-[#232325] dark:text-[#10B981]"
+                  : "text-[#525252] hover:text-[#171717] dark:text-[#A1A1A6] dark:hover:text-[#EDEDED]"
               }`}
             >
               {tab}
