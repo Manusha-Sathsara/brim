@@ -131,18 +131,18 @@ export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
           data-testid="rag-answer-card"
           className="mt-4 rounded-lg border border-black/10 bg-[#FAFAFA] p-4 dark:border-white/10 dark:bg-[#141415]"
         >
-          <p className="text-xs leading-relaxed text-[#F1F5F9]">{result.answer}</p>
+          <p className="text-xs leading-relaxed text-[#171717] dark:text-[#EDEDED]">{result.answer}</p>
           <div data-testid="rag-citations" className="mt-3 flex flex-wrap gap-2">
             {result.citations.map((c) => (
               <span
                 key={c.chunk_id}
-                className="rounded border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-2 py-0.5 font-mono-tabular text-[11px] text-[#06B6D4]"
+                className="rounded border border-[#06B6D4]/30 bg-[#06B6D4]/10 px-2 py-0.5 font-mono-tabular text-[11px] text-[#0891B2] dark:text-[#06B6D4]"
               >
                 {c.source_ref ? `${c.source_ref} · ` : ""}{c.chunk_id.slice(0, 8)} · {c.quote}
               </span>
             ))}
           </div>
-          <p className="mt-2 font-mono-tabular text-[11px] text-[#94A3B8]">
+          <p className="mt-2 font-mono-tabular text-[11px] text-[#737373] dark:text-[#85858B]">
             {result.status === "VERIFIED"
               ? `Verified ${result.citations.length} verbatim citation${result.citations.length === 1 ? "" : "s"}`
               : "Insufficient verified telemetry for this query window"}
