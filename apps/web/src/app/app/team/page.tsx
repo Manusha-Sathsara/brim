@@ -66,3 +66,64 @@ export default function TeamPage() {
         </section>
       )}
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B] lg:col-span-5">
+          <h2 className="text-sm font-medium">Invite Teammate</h2>
+          {error && <p className="mt-2 text-xs text-[#EF4444]">{error}</p>}
+          <form onSubmit={handleInvite} className="mt-4 space-y-3">
+            <div>
+              <label htmlFor="invite-email" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
+                Work Email
+              </label>
+              <input
+                id="invite-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="finops@company.com"
+                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-xs dark:border-white/10 dark:bg-[#141415]"
+              />
+            </div>
+            <div>
+              <label htmlFor="invite-role" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
+                Role
+              </label>
+              <select
+                id="invite-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-2.5 text-xs dark:border-white/10 dark:bg-[#141415]"
+              >
+                <option value="ADMIN">Admin</option>
+                <option value="FINOPS">FinOps</option>
+                <option value="DEVELOPER">Developer</option>
+                <option value="AUDITOR">Auditor</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="h-9 w-full rounded-lg bg-[#171717] text-xs font-medium text-white dark:bg-[#EDEDED] dark:text-[#0E0F11]"
+            >
+              Add Member
+            </button>
+          </form>
+        </section>
+
+        <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B] lg:col-span-7">
+          <h2 className="text-sm font-medium">Team Members</h2>
+          <div className="mt-3 divide-y divide-black/10 dark:divide-white/10">
+            {members.map((m) => (
+              <div key={m.user_id} className="flex items-center justify-between py-2.5 text-xs">
+                <span className="font-mono-tabular">{m.email || m.user_id.slice(0, 8)}</span>
+                <span className="rounded border border-black/10 px-2 py-0.5 font-mono-tabular text-[11px] dark:border-white/10">
+                  {m.role}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
