@@ -45,30 +45,30 @@ export function QuickstartCard({ virtualKey, custodyMode, proxyBaseUrl }: Quicks
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard unavailable in non-HTTPS contexts
+      // clipboard unavailable
     }
   };
 
   return (
     <section
       data-testid="quickstart-card"
-      className="rounded-lg border border-[#243040] bg-[#121821] p-5"
+      className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#243040] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3 dark:border-white/10">
         <div>
-          <h2 className="text-sm font-semibold text-[#F1F5F9]">2-Line Quickstart</h2>
-          <p className="text-xs text-[#94A3B8]">Drop-in OpenAI-compatible SDK diff (&lt; 2 min setup)</p>
+          <h2 className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">2-Line Quickstart</h2>
+          <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">Drop-in OpenAI-compatible SDK snippet</p>
         </div>
-        <div className="flex items-center gap-1 rounded border border-[#243040] bg-[#0B0F14] p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-black/10 bg-[#F4F4F5] p-0.5 dark:border-white/10 dark:bg-[#141415]">
           {(["Python", "TypeScript", "curl"] as Lang[]).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setLang(tab)}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 lang === tab
-                  ? "bg-[#1A222E] text-[#10B981]"
-                  : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                  ? "bg-white text-[#171717] shadow-xs dark:bg-[#232325] dark:text-[#10B981]"
+                  : "text-[#525252] hover:text-[#171717] dark:text-[#A1A1A6] dark:hover:text-[#EDEDED]"
               }`}
             >
               {tab}
@@ -77,14 +77,14 @@ export function QuickstartCard({ virtualKey, custodyMode, proxyBaseUrl }: Quicks
         </div>
       </div>
 
-      <div className="relative mt-3 rounded border border-[#243040] bg-[#0B0F14] p-3.5">
-        <pre className="overflow-x-auto font-mono-tabular text-xs leading-relaxed text-[#F1F5F9]">
+      <div className="mt-3 rounded-lg border border-black/10 bg-[#FAFAFA] p-4 dark:border-white/10 dark:bg-[#141415]">
+        <pre className="overflow-x-auto font-mono-tabular text-xs leading-relaxed text-[#171717] dark:text-[#EDEDED]">
           <code>{snippets[lang]}</code>
         </pre>
         <button
           type="button"
           onClick={handleCopy}
-          className="mt-2 rounded border border-[#243040] bg-[#1A222E] px-2.5 py-1 text-xs text-[#94A3B8] hover:border-[#10B981] hover:text-[#10B981]"
+          className="mt-3 rounded-md border border-black/10 bg-white px-2.5 py-1 text-xs text-[#525252] hover:border-[#10B981] hover:text-[#10B981] dark:border-white/10 dark:bg-[#232325] dark:text-[#A1A1A6]"
         >
           {copied ? "Copied" : "Copy Snippet"}
         </button>

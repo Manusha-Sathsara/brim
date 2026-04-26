@@ -1,0 +1,129 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useBrimSession } from "@/components/app/SessionContext";
+import { inviteTeamMember, listTeamMembers, TeamMember } from "@/lib/brimApi";
+
+export default function TeamPage() {
+  const { activeCompany, activeTenantId } = useBrimSession();
+  const [members, setMembers] = useState<TeamMember[]>([]);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState("DEVELOPER");
+  const [error, setError] = useState<string | null>(null);
+
+  const loadMembers = useCallback(async () => {
+    if (!activeTenantId) return;
+    try {
+      setMembers(await listTeamMembers());
+    } catch {
+      // ignore
+    }
+  }, [activeTenantId]);
+
+  useEffect(() => {
+    void loadMembers();
+  }, [loadMembers]);
+
+  const handleInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) return;
+    setError(null);
+    try {
+      await inviteTeamMember({ email: email.trim(), role });
+      setEmail("");
+      await loadMembers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to invite member");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">Company &amp; Team</h1>
+        <p className="mt-0.5 text-xs text-[#525252] dark:text-[#A1A1A6]">
+          Manage organization custody settings and member permissions
+        </p>
+      </div>
+
+      {activeCompany && (
+        <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
+          <h2 className="text-sm font-medium">Organization Profile</h2>
+          <dl className="mt-3 grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
+            <div>
+              <dt className="text-[#737373] dark:text-[#85858B]">Company Name</dt>
+              <dd className="mt-1 font-medium">{activeCompany.name}</dd>
+            </div>
+            <div>
+              <dt className="text-[#737373] dark:text-[#85858B]">Identifier</dt>
+              <dd className="mt-1 font-mono-tabular">{activeCompany.slug}</dd>
+            </div>
+            <div>
+              <dt className="text-[#737373] dark:text-[#85858B]">Key Custody Mode</dt>
+              <dd className="mt-1 font-mono-tabular text-[#10B981]">{activeCompany.custody_mode}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B] lg:col-span-5">
+          <h2 className="text-sm font-medium">Invite Teammate</h2>
+          {error && <p className="mt-2 text-xs text-[#EF4444]">{error}</p>}
+          <form onSubmit={handleInvite} className="mt-4 space-y-3">
+            <div>
+              <label htmlFor="invite-email" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
+                Work Email
+              </label>
+              <input
+                id="invite-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="finops@company.com"
+                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-xs dark:border-white/10 dark:bg-[#141415]"
+              />
+            </div>
+            <div>
+              <label htmlFor="invite-role" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
+                Role
+              </label>
+              <select
+                id="invite-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-2.5 text-xs dark:border-white/10 dark:bg-[#141415]"
+              >
+                <option value="ADMIN">Admin</option>
+                <option value="FINOPS">FinOps</option>
+                <option value="DEVELOPER">Developer</option>
+                <option value="AUDITOR">Auditor</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="h-9 w-full rounded-lg bg-[#171717] text-xs font-medium text-white dark:bg-[#EDEDED] dark:text-[#0E0F11]"
+            >
+              Add Member
+            </button>
+          </form>
+        </section>
+
+        <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B] lg:col-span-7">
+          <h2 className="text-sm font-medium">Team Members</h2>
+          <div className="mt-3 divide-y divide-black/10 dark:divide-white/10">
+            {members.map((m) => (
+              <div key={m.user_id} className="flex items-center justify-between py-2.5 text-xs">
+                <span className="font-mono-tabular">{m.email || m.user_id.slice(0, 8)}</span>
+                <span className="rounded border border-black/10 px-2 py-0.5 font-mono-tabular text-[11px] dark:border-white/10">
+                  {m.role}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -144,7 +144,10 @@ export function LandingPage() {
         </div>
 
         {mobileOpen && (
-          <div className="border-t border-black/10 bg-[#FAFAFA] px-4 py-4 dark:border-white/10 dark:bg-[#0E0F11] md:hidden">
+          <div
+            data-testid="mobile-nav-drawer"
+            className="border-t border-black/10 bg-[#FAFAFA] px-4 py-4 dark:border-white/10 dark:bg-[#0E0F11] md:hidden"
+          >
             <div className="flex flex-col gap-3 text-sm text-[#525252] dark:text-[#A1A1A6]">
               <a href="#playground" onClick={() => setMobileOpen(false)}>How it works</a>
               <a href="#architecture" onClick={() => setMobileOpen(false)}>Architecture</a>

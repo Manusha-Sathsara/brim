@@ -4,30 +4,35 @@ interface BrimMeterProps {
   virtualKeys: VirtualKeySummary[];
   events: UsageEventItem[];
   summary: UsageSummaryRow[];
-  onRevoke: (vkId: string) => void;
+  onRevoke?: (vkId: string) => void;
+  compact?: boolean;
 }
 
-export function BrimMeter({ virtualKeys, events, summary, onRevoke }: BrimMeterProps) {
+export function BrimMeter({ virtualKeys, events, summary, onRevoke, compact = false }: BrimMeterProps) {
   return (
     <section
       data-testid="brim-meter-list"
-      className="rounded-lg border border-[#243040] bg-[#121821] p-5"
+      className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]"
     >
-      <div className="flex items-center justify-between border-b border-[#243040] pb-3">
+      <div className="flex items-center justify-between border-b border-black/10 pb-3 dark:border-white/10">
         <div>
-          <h2 className="text-sm font-semibold text-[#F1F5F9]">Brim Meter — Virtual Key Caps</h2>
-          <p className="text-xs text-[#94A3B8]">
-            Atomic Redis Lua reservation gauges (80% amber warning, 100% hard stop)
-          </p>
+          <h2 className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">
+            {compact ? "Active Brim Meters" : "Brim Meter — Virtual Key Caps"}
+          </h2>
+          {!compact && (
+            <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">
+              Atomic Redis Lua caps (amber at 80%, crimson hard stop at 100%)
+            </p>
+          )}
         </div>
-        <span className="font-mono-tabular text-xs text-[#94A3B8]">
+        <span className="font-mono-tabular text-xs text-[#737373] dark:text-[#85858B]">
           {virtualKeys.length} {virtualKeys.length === 1 ? "key" : "keys"}
         </span>
       </div>
 
       {virtualKeys.length === 0 ? (
-        <p className="mt-4 text-xs text-[#94A3B8]">
-          No virtual keys minted yet. Complete Step 3 below to arm a budget gauge.
+        <p className="mt-4 text-xs text-[#525252] dark:text-[#A1A1A6]">
+          No virtual keys minted yet.
         </p>
       ) : (
         <div className="mt-4 space-y-3">
@@ -50,28 +55,30 @@ export function BrimMeter({ virtualKeys, events, summary, onRevoke }: BrimMeterP
                 : "bg-[#10B981]";
 
             return (
-              <div key={vk.id} className="rounded border border-[#243040] bg-[#0B0F14] p-3.5">
+              <div key={vk.id} className="rounded-lg border border-black/10 bg-[#FAFAFA] p-3.5 dark:border-white/10 dark:bg-[#141415]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-[#F1F5F9]">{vk.name}</span>
-                    <code className="rounded bg-[#1A222E] px-1.5 py-0.5 font-mono-tabular text-[11px] text-[#94A3B8]">
-                      {vk.key_prefix}…
-                    </code>
+                    <span className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">{vk.name}</span>
+                    {!compact && (
+                      <code className="rounded bg-black/5 px-1.5 py-0.5 font-mono-tabular text-[11px] text-[#525252] dark:bg-white/10 dark:text-[#A1A1A6]">
+                        {vk.key_prefix}…
+                      </code>
+                    )}
                     {vk.is_revoked && (
                       <span className="rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#EF4444]">
-                        REVOKED
+                        Revoked
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono-tabular text-xs text-[#F1F5F9]">
+                    <span className="font-mono-tabular text-xs text-[#171717] dark:text-[#EDEDED]">
                       {formatMicrocentsUsd(spentMicro)} / {formatMicrocentsUsd(vk.daily_cap_microcents)}
                     </span>
-                    {!vk.is_revoked && (
+                    {!compact && !vk.is_revoked && onRevoke && (
                       <button
                         type="button"
                         onClick={() => onRevoke(vk.id)}
-                        className="rounded border border-[#243040] bg-[#1A222E] px-2 py-1 text-xs text-[#94A3B8] hover:border-[#EF4444] hover:text-[#EF4444]"
+                        className="rounded-md border border-black/10 px-2 py-1 text-xs text-[#525252] hover:border-[#EF4444] hover:text-[#EF4444] dark:border-white/10 dark:text-[#A1A1A6]"
                       >
                         Revoke
                       </button>
@@ -79,22 +86,19 @@ export function BrimMeter({ virtualKeys, events, summary, onRevoke }: BrimMeterP
                   </div>
                 </div>
 
-                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#1A222E]">
-                  <div
-                    className={`h-full transition-all ${barColor}`}
-                    style={{ width: `${Math.max(pct, 3)}%` }}
-                  />
+                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                  <div className={`h-full transition-colors ${barColor}`} style={{ width: `${Math.max(pct, 3)}%` }} />
                 </div>
 
-                <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[#94A3B8]">
-                  <span className="font-mono-tabular">
-                    Loop Breaker: {vk.loop_max_repeats} calls / {vk.loop_window_seconds}s
-                  </span>
-                  <span>
-                    Semantic Cache: {vk.semantic_cache_enabled ? "ON (≥0.92)" : "OFF"}
-                  </span>
-                  <span>Fail-Open: {vk.fail_open_recommended ? "ON" : "OFF"}</span>
-                </div>
+                {!compact && (
+                  <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[#737373] dark:text-[#85858B]">
+                    <span className="font-mono-tabular">
+                      Loop Breaker: {vk.loop_max_repeats} calls / {vk.loop_window_seconds}s
+                    </span>
+                    <span>Semantic Cache: {vk.semantic_cache_enabled ? "On" : "Off"}</span>
+                    <span>Fail-Open: {vk.fail_open_recommended ? "On" : "Off"}</span>
+                  </div>
+                )}
               </div>
             );
           })}

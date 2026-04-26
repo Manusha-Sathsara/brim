@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { indexRagContext, investigateSpike, RagInvestigationResult } from "@/lib/brimApi";
 
 interface SpikeInvestigatorProps {
-  token: string | null;
+  token?: string | null;
 }
 
 export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
@@ -18,7 +19,7 @@ export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
 
   const handleIndex = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !incidentContent.trim()) return;
+    if (!incidentContent.trim()) return;
     setBusy(true);
     setError(null);
     try {
@@ -37,7 +38,7 @@ export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
 
   const handleInvestigate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !question.trim()) return;
+    if (!question.trim()) return;
     setBusy(true);
     setError(null);
     try {
@@ -51,55 +52,50 @@ export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
   };
 
   return (
-    <section className="rounded-lg border border-[#243040] bg-[#121821] p-5">
-      <div className="border-b border-[#243040] pb-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[#F1F5F9]">Investigate Spike (RAG Assistant)</h2>
-          <span className="rounded border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-2 py-0.5 font-mono-tabular text-[11px] text-[#06B6D4]">
-            pgvector + BM25 RRF
-          </span>
-        </div>
-        <p className="mt-0.5 text-xs text-[#94A3B8]">
-          Retrieves indexed PR/deploy notes &amp; anomaly summaries with verified citations
+    <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
+      <div className="border-b border-black/10 pb-3 dark:border-white/10">
+        <h2 className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">Investigate Cost Spike</h2>
+        <p className="mt-0.5 text-xs text-[#525252] dark:text-[#A1A1A6]">
+          Searches indexed deploy notes and anomaly summaries with verbatim citations
         </p>
       </div>
 
-      <form onSubmit={handleIndex} className="mt-4 space-y-2.5 border-b border-[#243040] pb-4">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <form onSubmit={handleIndex} className="mt-4 space-y-2.5 border-b border-black/10 pb-4 dark:border-white/10">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div>
-            <label htmlFor="rag-source-ref" className="block text-[11px] font-medium text-[#94A3B8]">
+            <label htmlFor="rag-source-ref" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
               Spike Source Ref
             </label>
             <input
               id="rag-source-ref"
               value={sourceRef}
               onChange={(e) => setSourceRef(e.target.value)}
-              className="mt-1 w-full rounded border border-[#243040] bg-[#0B0F14] px-2.5 py-1.5 font-mono-tabular text-xs text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
+              className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-2.5 font-mono-tabular text-xs text-[#171717] focus:border-[#10B981] focus:outline-none dark:border-white/10 dark:bg-[#141415] dark:text-[#EDEDED]"
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="rag-incident-context" className="block text-[11px] font-medium text-[#94A3B8]">
+            <label htmlFor="rag-incident-context" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
               Incident Context
             </label>
             <input
               id="rag-incident-context"
               value={incidentContent}
               onChange={(e) => setIncidentContent(e.target.value)}
-              placeholder="e.g. Deploy sha:a81f2 increased retry_max from 2 to 50..."
-              className="mt-1 w-full rounded border border-[#243040] bg-[#0B0F14] px-2.5 py-1.5 text-xs text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
+              placeholder="Deploy sha:a81f2 increased retry_max from 2 to 50"
+              className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-2.5 text-xs text-[#171717] focus:border-[#10B981] focus:outline-none dark:border-white/10 dark:bg-[#141415] dark:text-[#EDEDED]"
             />
           </div>
         </div>
         <div className="flex items-center justify-between gap-2">
           <button
             type="submit"
-            disabled={!token || busy || !incidentContent.trim()}
-            className="rounded border border-[#243040] bg-[#1A222E] px-3 py-1.5 text-xs font-medium text-[#F1F5F9] hover:border-[#06B6D4] disabled:opacity-40"
+            disabled={busy || !incidentContent.trim()}
+            className="rounded-lg border border-black/10 bg-[#F4F4F5] px-3 py-1.5 text-xs font-medium text-[#171717] hover:border-[#10B981] disabled:opacity-40 dark:border-white/10 dark:bg-[#232325] dark:text-[#EDEDED]"
           >
             Index Context
           </button>
           {indexedStatus && (
-            <span data-testid="rag-indexed-status" className="font-mono-tabular text-xs text-[#06B6D4]">
+            <span data-testid="rag-indexed-status" className="font-mono-tabular text-xs text-[#10B981]">
               {indexedStatus}
             </span>
           )}
@@ -107,21 +103,22 @@ export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
       </form>
 
       <form onSubmit={handleInvestigate} className="mt-4 space-y-2.5">
-        <label htmlFor="rag-question" className="block text-xs font-medium text-[#94A3B8]">
+        <label htmlFor="rag-question" className="block text-xs font-medium text-[#525252] dark:text-[#A1A1A6]">
           Ask RAG Spike Assistant
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
             id="rag-question"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            className="flex-1 rounded border border-[#243040] bg-[#0B0F14] px-3 py-2 text-xs text-[#F1F5F9] focus:border-[#06B6D4] focus:outline-none"
+            className="h-9 flex-1 rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-xs text-[#171717] focus:border-[#10B981] focus:outline-none dark:border-white/10 dark:bg-[#141415] dark:text-[#EDEDED]"
           />
           <button
             type="submit"
-            disabled={!token || busy}
-            className="rounded bg-[#10B981] px-3.5 py-2 text-xs font-semibold text-[#0B0F14] hover:bg-[#10B981]/90 disabled:opacity-40"
+            disabled={busy}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#171717] px-4 text-xs font-medium text-white hover:bg-black disabled:opacity-40 dark:bg-[#EDEDED] dark:text-[#0E0F11] dark:hover:bg-white"
           >
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Investigate Spike
           </button>
         </div>
@@ -132,20 +129,20 @@ export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
       {result && (
         <div
           data-testid="rag-answer-card"
-          className="mt-4 rounded border border-[#243040] bg-[#0B0F14] p-3.5"
+          className="mt-4 rounded-lg border border-black/10 bg-[#FAFAFA] p-4 dark:border-white/10 dark:bg-[#141415]"
         >
-          <p className="text-xs leading-relaxed text-[#F1F5F9]">{result.answer}</p>
+          <p className="text-xs leading-relaxed text-[#171717] dark:text-[#EDEDED]">{result.answer}</p>
           <div data-testid="rag-citations" className="mt-3 flex flex-wrap gap-2">
             {result.citations.map((c) => (
               <span
                 key={c.chunk_id}
-                className="rounded border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-2 py-0.5 font-mono-tabular text-[11px] text-[#06B6D4]"
+                className="rounded border border-[#06B6D4]/30 bg-[#06B6D4]/10 px-2 py-0.5 font-mono-tabular text-[11px] text-[#0891B2] dark:text-[#06B6D4]"
               >
                 {c.source_ref ? `${c.source_ref} · ` : ""}{c.chunk_id.slice(0, 8)} · {c.quote}
               </span>
             ))}
           </div>
-          <p className="mt-2 font-mono-tabular text-[11px] text-[#94A3B8]">
+          <p className="mt-2 font-mono-tabular text-[11px] text-[#737373] dark:text-[#85858B]">
             {result.status === "VERIFIED"
               ? `Verified ${result.citations.length} verbatim citation${result.citations.length === 1 ? "" : "s"}`
               : "Insufficient verified telemetry for this query window"}
