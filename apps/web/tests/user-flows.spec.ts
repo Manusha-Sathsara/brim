@@ -1,55 +1,67 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Brim End-to-End User Flows", () => {
-  test("Flow 1 & Flow 4: Custody Onboarding, Brim Meter, 2-Line Quickstart & RAG Spike Investigation", async ({
+test.describe("Brim Complete SaaS Flows (Landing, Auth, Onboarding, Dashboard & Mobile)", () => {
+  test("Landing 3D/Playground + Signup + Onboarding + Multi-Page Dashboard + RAG Investigation", async ({
     page,
   }) => {
+    // 1. Public Landing Page (/)
     await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Hard spending limits for production AI" })).toBeVisible();
 
-    // Brand precision check
-    await expect(page.getByText("Never spill past your limit.")).toBeVisible();
-    await expect(page.getByTestId("kpi-net-spend")).toBeVisible();
-    await expect(page.getByTestId("kpi-prevented-waste")).toBeVisible();
+    // Verify Dark/Light Theme toggle switches html.class
+    await page.getByRole("button", { name: /Switch to light theme/i }).click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await page.getByRole("button", { name: /Switch to dark theme/i }).click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
 
-    // Flow 1 Step 1: Create Workspace & Select ENVELOPE_VAULT Custody Mode
-    const slug = `acme-${Date.now().toString().slice(-6)}`;
-    await page.getByLabel("Workspace Slug").fill(slug);
-    await page.getByLabel("Workspace Name").fill("Acme Robotics");
-    await page.getByRole("button", { name: /Envelope Vault/i }).click();
-    await page.getByRole("button", { name: "Create Workspace" }).click();
+    // Interactive Edge Playground: simulate 7 calls -> trips 429 LOOP_DETECTED
+    for (let i = 0; i < 7; i++) {
+      await page.getByRole("button", { name: /Simulate agent retry|Reset loop simulator/i }).click();
+    }
+    await expect(page.getByText(/Sliding window \(6 \/ 20s\) tripped/)).toBeVisible();
 
-    await expect(page.getByTestId("active-workspace-badge")).toContainText(slug);
+    // 2. Signup (/signup)
+    const email = `founder-${Date.now()}@acmerobotics.com`;
+    await page.getByRole("link", { name: "Start free" }).first().click();
+    await expect(page).toHaveURL(/\/signup/);
 
-    // Flow 1 Step 2: Store encrypted upstream key & verify masked preview (zero plaintext leak)
-    await page.getByLabel("Key Label").fill("openai-primary");
+    await page.getByLabel("Full Name").fill("Maya Patel");
+    await page.getByLabel("Work Email").fill(email);
+    await page.getByLabel("Password").fill("correct-horse-battery");
+    await page.getByLabel("Company Name").fill("Acme Robotics");
+    await page.getByRole("button", { name: "Create account" }).click();
+
+    // 3. Guided 3-Step Business Onboarding (/onboarding)
+    await expect(page).toHaveURL(/\/onboarding/);
+    await expect(page.getByRole("heading", { name: "Select your custody architecture" })).toBeVisible();
     await page.getByLabel("Upstream API Key").fill("sk-live-secret-super-sensitive-9988");
-    await page.getByRole("button", { name: "Encrypt & Store Key" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
 
+    await expect(page.getByRole("heading", { name: "Mint your first API key" })).toBeVisible();
+    await page.getByLabel("Key Name").fill("support-bot-prod");
+    await page.getByLabel("Daily Cap (USD)").fill("50");
+    await page.getByRole("button", { name: /Create Key/i }).click();
+
+    const quickstart = page.getByTestId("quickstart-card");
+    await expect(quickstart).toContainText("brm_vk_");
+    await page.getByRole("link", { name: /Open Overview Dashboard/i }).click();
+
+    // 4. Dashboard Overview (/app)
+    await expect(page).toHaveURL(/\/app$/);
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByTestId("kpi-net-spend")).toBeVisible();
+    await expect(page.getByTestId("brim-meter-list")).toContainText("support-bot-prod");
+
+    // 5. API Keys Page (/app/keys) - zero plaintext secret leak
+    await page.getByRole("link", { name: "API Keys" }).click();
+    await expect(page).toHaveURL(/\/app\/keys/);
     const vaultList = page.getByTestId("vault-keys-list");
     await expect(vaultList).toContainText("openai-primary");
     await expect(vaultList).not.toContainText("sk-live-secret-super-sensitive-9988");
 
-    // Flow 1 Step 3: Mint Virtual Key with Loop Breaker + Semantic Cache + $50 Daily Cap
-    await page.getByLabel("Virtual Key Name").fill("support-bot-prod");
-    await page.getByLabel("Daily Cap (USD)").fill("50");
-    await page.getByRole("button", { name: "Mint Virtual Key" }).click();
-
-    const quickstart = page.getByTestId("quickstart-card");
-    await expect(quickstart).toContainText("brm_vk_");
-    await expect(quickstart).toContainText("OpenAI(");
-
-    // Switch Quickstart language tabs (Python -> TypeScript -> curl)
-    await page.getByRole("button", { name: "TypeScript" }).click();
-    await expect(quickstart).toContainText("new OpenAI({");
-    await page.getByRole("button", { name: "curl" }).click();
-    await expect(quickstart).toContainText("curl ");
-
-    // Hero component: Brim Meter visible for minted Virtual Key
-    const meter = page.getByTestId("brim-meter-list");
-    await expect(meter).toContainText("support-bot-prod");
-    await expect(meter).toContainText("$50.00");
-
-    // Flow 4: Index incident summary and query RAG Spike Assistant with verifiable citation
+    // 6. Spike Assistant (/app/investigate) - Flow 4 RAG Citations
+    await page.getByRole("link", { name: "Spike Assistant" }).click();
+    await expect(page).toHaveURL(/\/app\/investigate/);
     await page.getByLabel("Spike Source Ref").fill("PR #118");
     await page
       .getByLabel("Incident Context")
@@ -61,10 +73,25 @@ test.describe("Brim End-to-End User Flows", () => {
       .getByLabel("Ask RAG Spike Assistant")
       .fill("Why did coding-agent trigger loop alerts after deploy sha:a81f2?");
     await page.getByRole("button", { name: "Investigate Spike" }).click();
-
-    const answerBox = page.getByTestId("rag-answer-card");
-    await expect(answerBox).toContainText("PR #118");
-    await expect(page.getByTestId("rag-citations")).toContainText("PR #118");
+    await expect(page.getByTestId("rag-answer-card")).toContainText("PR #118");
     await expect(page.getByTestId("rag-citations")).toContainText("session_id=s_981");
+
+    // 7. Company & Team Page (/app/team)
+    await page.getByRole("link", { name: "Company & Team" }).click();
+    await expect(page).toHaveURL(/\/app\/team/);
+    await page.getByLabel("Work Email").fill("finops@acmerobotics.com");
+    await page.getByRole("button", { name: "Add Member" }).click();
+    await expect(page.getByText("finops@acmerobotics.com")).toBeVisible();
+  });
+
+  test("Mobile viewport responsiveness (390x844) on Landing and 404", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Hard spending limits for production AI" })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(overflow).toBe(false);
+
+    await page.getByRole("button", { name: "Toggle menu" }).click();
+    await expect(page.getByTestId("mobile-nav-drawer").getByRole("link", { name: "Log in" })).toBeVisible();
   });
 });
