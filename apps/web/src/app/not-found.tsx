@@ -27,3 +27,8 @@ export default function NotFoundPage() {
           <line x1="20" y1="16" x2="92" y2="16" stroke="#10B981" strokeWidth="2" strokeLinecap="round" />
         </svg>
 
+        <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">404 — Page not found</h1>
+        <p className="mt-2 max-w-md text-sm text-[#525252] dark:text-[#A1A1A6]">
+          The page you requested doesn&apos;t exist or has been moved.
+        </p>
+
