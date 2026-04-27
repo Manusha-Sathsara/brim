@@ -10,3 +10,20 @@ export default function NotFoundPage() {
         <ThemeToggle />
       </header>
 
+      <main className="flex flex-1 flex-col items-center justify-center px-4 pb-20 text-center">
+        {/* Geometric wireframe Brim vessel */}
+        <svg
+          width="112"
+          height="112"
+          viewBox="0 0 112 112"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+          className="mb-6 text-[#525252] dark:text-[#85858B]"
+        >
+          <ellipse cx="56" cy="24" rx="34" ry="8" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M22 24L31 86C31 90 42 93 56 93C70 93 81 90 81 86L90 24" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M25 46L87 46M28 66L84 66M39 29L43 91M73 29L69 91" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1" />
+          <line x1="20" y1="16" x2="92" y2="16" stroke="#10B981" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+
