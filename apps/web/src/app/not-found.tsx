@@ -32,3 +32,21 @@ export default function NotFoundPage() {
           The page you requested doesn&apos;t exist or has been moved.
         </p>
 
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/"
+            className="rounded-lg bg-[#171717] px-4 py-2 text-sm font-medium text-white dark:bg-[#EDEDED] dark:text-[#0E0F11]"
+          >
+            Back to Home
+          </Link>
+          <Link
+            href="/app"
+            className="rounded-lg border border-black/15 px-4 py-2 text-sm font-medium dark:border-white/15"
+          >
+            Open Dashboard
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+}
