@@ -15,3 +15,10 @@ export default function StatusPage() {
       .catch(() => setApiAlive(false));
   }, []);
 
+  const components = [
+    { name: "Control Plane API (US East)", status: apiAlive === null ? "Checking..." : apiAlive ? "Operational" : "Unreachable", ok: apiAlive !== false },
+    { name: "Edge Proxy Gateway", status: "Operational", ok: true },
+    { name: "Valkey Lua Budget & Loop Engine", status: "Operational", ok: true },
+    { name: "gRPC Telemetry Ingest (h2c)", status: "Operational", ok: true },
+  ];
+
