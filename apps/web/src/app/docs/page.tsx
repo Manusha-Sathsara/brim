@@ -16,3 +16,11 @@ export default function DocsPage() {
         </div>
       </header>
 
+      <main className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-6">
+        <div>
+          <h1 className="text-3xl font-medium tracking-tight">Quickstart Documentation</h1>
+          <p className="mt-1 text-sm text-[#525252] dark:text-[#A1A1A6]">
+            Route any OpenAI-compatible client through Brim in two lines of configuration.
+          </p>
+        </div>
+
