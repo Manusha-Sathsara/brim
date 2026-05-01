@@ -22,3 +22,17 @@ export default function SecurityPage() {
           How Brim enforces strict LLM spending limits without exposing customer provider keys or cross-tenant telemetry.
         </p>
 
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="poly-chamfer border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
+            <KeyRound className="h-5 w-5 text-[#10B981]" />
+            <h2 className="mt-3 text-sm font-medium">Zero-Custody Pass-Through</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
+              Send upstream credentials per call via <code className="font-mono-tabular">X-Upstream-Authorization</code>. Secrets remain strictly in volatile RAM.
+            </p>
+          </div>
+          <div className="poly-chamfer border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
+            <Lock className="h-5 w-5 text-[#10B981]" />
+            <h2 className="mt-3 text-sm font-medium">Split Envelope Vault</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
+              Control Plane holds only the RSA-OAEP public KEK to wrap DEKs; only <code className="font-mono-tabular">proxy-gateway</code> unwraps with tenant AAD verification.
+            </p>
