@@ -16,3 +16,9 @@ export default function SecurityPage() {
         </div>
       </header>
 
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
+        <h1 className="text-3xl font-medium tracking-tight">Security &amp; Key Custody</h1>
+        <p className="text-sm text-[#525252] dark:text-[#A1A1A6]">
+          How Brim enforces strict LLM spending limits without exposing customer provider keys or cross-tenant telemetry.
+        </p>
+
