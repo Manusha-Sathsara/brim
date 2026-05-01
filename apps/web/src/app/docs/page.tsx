@@ -24,3 +24,15 @@ export default function DocsPage() {
           </p>
         </div>
 
+        <QuickstartCard virtualKey="brm_vk_demo" custodyMode="ENVELOPE_VAULT" proxyBaseUrl={proxyBaseUrl} />
+
+        <section className="rounded-xl border border-black/10 bg-white p-6 dark:border-white/10 dark:bg-[#19191B]">
+          <h2 className="text-base font-medium">Fail-Open Wrapper Behavior</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
+            Use <code className="font-mono-tabular">sdk/python/brim_client.py</code> for production resilience: transport errors and 5xx gateway faults fall back directly to upstream OpenAI after an 800 ms timeout, while intentional <code className="font-mono-tabular">429 LOOP_DETECTED</code> and <code className="font-mono-tabular">429 BUDGET_EXCEEDED</code> blocks are always respected.
+          </p>
+        </section>
+      </main>
+    </div>
+  );
+}
