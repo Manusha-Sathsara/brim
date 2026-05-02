@@ -36,3 +36,16 @@ export default function SecurityPage() {
             <p className="mt-1.5 text-xs leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
               Control Plane holds only the RSA-OAEP public KEK to wrap DEKs; only <code className="font-mono-tabular">proxy-gateway</code> unwraps with tenant AAD verification.
             </p>
+          </div>
+          <div className="poly-chamfer border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
+            <ShieldCheck className="h-5 w-5 text-[#10B981]" />
+            <h2 className="mt-3 text-sm font-medium">PostgreSQL FORCE RLS</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
+              16-way tenant-hash partitioned vector tables enforce row-level tenant isolation on every semantic cache and RAG query.
+            </p>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
