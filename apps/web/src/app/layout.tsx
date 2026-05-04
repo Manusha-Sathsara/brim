@@ -13,7 +13,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen antialiased selection:bg-[#10B981]/20 selection:text-[#10B981]">
         <Providers>{children}</Providers>
       </body>
