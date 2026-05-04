@@ -4,7 +4,7 @@ ARG NEXT_PUBLIC_PROXY_BASE_URL=http://localhost:8000/v1
 ENV NEXT_PUBLIC_PROXY_BASE_URL=$NEXT_PUBLIC_PROXY_BASE_URL
 
 COPY apps/web/package.json apps/web/package-lock.json ./
-RUN npm ci
+RUN npm ci --maxsockets=3 --fetch-retries=8 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=120000
 
 COPY apps/web ./
 RUN npm run build
