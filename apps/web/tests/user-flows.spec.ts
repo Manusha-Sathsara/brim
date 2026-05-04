@@ -93,5 +93,18 @@ test.describe("Brim Complete SaaS Flows (Landing, Auth, Onboarding, Dashboard & 
 
     await page.getByRole("button", { name: "Toggle menu" }).click();
     await expect(page.getByTestId("mobile-nav-drawer").getByRole("link", { name: "Log in" })).toBeVisible();
+
+    // Custom 404 + Backlog pages
+    await page.goto("/missing-route-check");
+    await expect(page.getByRole("heading", { name: "404 — Page not found" })).toBeVisible();
+
+    await page.goto("/status");
+    await expect(page.getByRole("heading", { name: "System Status" })).toBeVisible();
+
+    await page.goto("/security");
+    await expect(page.getByRole("heading", { name: "Security & Key Custody" })).toBeVisible();
+
+    await page.goto("/docs");
+    await expect(page.getByRole("heading", { name: "Quickstart Documentation" })).toBeVisible();
   });
 });
