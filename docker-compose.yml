@@ -208,7 +208,7 @@ services:
     image: grafana/tempo:latest
     command: ["-config.file=/etc/tempo.yml"]
     ports:
-      - "3200:3200"
+      - "13200:3200"
     volumes:
       - ./infra/observability/tempo.yml:/etc/tempo.yml:ro
 
