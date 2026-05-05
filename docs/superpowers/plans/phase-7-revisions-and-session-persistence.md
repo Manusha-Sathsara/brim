@@ -10,3 +10,18 @@
 
 ---
 
+## Global Constraints
+- Dark footer (`#0B0C0E`) across Landing and all public/legal pages.
+- Landing hero background uses organic fluid emerald glow (`FluidAuraBg`) + cursor-reactive green aura (`CursorGlow`), matching Auth split panels and subtle Dashboard ambient glow.
+- Security & Architecture copy must be >=70% plain-English value-first language and <=30% technical jargon, paired with bold typographic hierarchy and visual illustrations / interactive circuit.
+- Zero `TiltedCard` `300x300` fixed clipping defects on Pricing or Hero HUD cards.
+- Every logged-in tab shares session state (`HttpOnly` cookie + `BroadcastChannel` + persisted Postgres/JWKS) without asking already-authenticated users to re-log in when opening a new tab.
+- Git commit history continues cleanly from `2026-05-06` through `2026-06-14` (`3–7` commits per active day).
+
+## Review Focus (Likely Failure Modes)
+1. **New tab / container restart session drop:** Signing key rotation or in-memory-only user/company dicts breaking `brim_session` cookies; `Secure` cookie flag dropping cookies over `http://localhost:8000`; `/`, `/login`, `/signup` failing to recognize active sessions.
+2. **Pre-invited member UUID mismatch:** Inviting an email before signup (`uuid5`) vs user registration (`uuid4`) stranding memberships.
+3. **BFF `PATCH`/`PUT` 405 errors:** Missing HTTP method handlers in `apps/web/src/app/api/brim/[...path]/route.ts` breaking inline edits to keys, team roles, company settings, and user profile.
+4. **Pricing / Hero HUD card clipping:** Any fixed height/width card wrapper clipping CTAs or causing vertical stagger collision.
+5. **3D model visual/performance regression:** Unoptimized `.glb` or missing Drei environment lighting making metal look flat gray instead of dark anodized steel + glowing emerald glass chamber.
+
