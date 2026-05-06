@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from app.auth.jwt_rbac import build_dev_auth_router, generate_dev_jwks
+from app.persistence import ensure_signing_keys, hydrate_store_from_pg
 from app.routes import auth, byoc, ci_simulate, rag_explainer, tenants, usage, vault
 from app.store import InMemoryStore
 from brim_proxy.cache.embedder import LocalEmbedder
@@ -68,6 +69,15 @@ def create_app(
 
             mongo_client = AsyncMongoClient(mongo_url)
             app.state.mongo_db = mongo_client[os.environ.get("BRIM_MONGO_DB", "brim_telemetry")]
+
+        # Load persistent RS256 JWKS from PostgreSQL (unless explicitly overridden) and hydrate state.
+        if app.state.pg_session_factory is not None:
+            if not os.environ.get("BRIM_JWT_PRIVATE_PEM") and jwt_pub_pem is None:
+                persisted = await ensure_signing_keys(app.state.pg_session_factory)
+                if persisted is not None:
+                    app.state.jwt_priv_pem, app.state.jwt_pub_pem = persisted
+            await hydrate_store_from_pg(app.state.pg_session_factory, app.state.store)
+
         try:
             yield
         finally:
