@@ -375,3 +375,103 @@ async def pg_upsert_vault_key(pg_session_factory: Any, rec: dict[str, Any], crea
             )
 
 
+async def pg_upsert_virtual_key(pg_session_factory: Any, rec: dict[str, Any]) -> None:
+    if pg_session_factory is None:
+        return
+    exp_dt = datetime.fromisoformat(rec["expires_at"]) if rec.get("expires_at") else None
+    rot_dt = datetime.fromisoformat(rec["rotated_at"]) if rec.get("rotated_at") else None
+    async with pg_session_factory() as session:
+        async with session.begin():
+            await session.execute(text("SELECT set_config('app.current_tenant', :tid, true)"), {"tid": rec["tenant_id"]})
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO virtual_keys (
+                        id, tenant_id, name, key_prefix, key_sha256, daily_cap_microcents,
+                        monthly_cap_microcents, rpm_limit, tpm_limit, loop_max_repeats,
+                        loop_window_seconds, semantic_cache_enabled, cache_ttl_seconds,
+                        fail_open_recommended, routing_policy, is_revoked, expires_at, rotated_at
+                    ) VALUES (
+                        :id, :tenant_id, :name, :key_prefix, :key_sha256, :daily_cap_microcents,
+                        :monthly_cap_microcents, :rpm_limit, :tpm_limit, :loop_max_repeats,
+                        :loop_window_seconds, :semantic_cache_enabled, :cache_ttl_seconds,
+                        :fail_open_recommended, CAST(:routing_policy AS jsonb), :is_revoked, :expires_at, :rotated_at
+                    )
+                    ON CONFLICT (id) DO UPDATE SET
+                        name = EXCLUDED.name,
+                        key_prefix = EXCLUDED.key_prefix,
+                        key_sha256 = EXCLUDED.key_sha256,
+                        daily_cap_microcents = EXCLUDED.daily_cap_microcents,
+                        monthly_cap_microcents = EXCLUDED.monthly_cap_microcents,
+                        rpm_limit = EXCLUDED.rpm_limit,
+                        tpm_limit = EXCLUDED.tpm_limit,
+                        loop_max_repeats = EXCLUDED.loop_max_repeats,
+                        loop_window_seconds = EXCLUDED.loop_window_seconds,
+                        semantic_cache_enabled = EXCLUDED.semantic_cache_enabled,
+                        cache_ttl_seconds = EXCLUDED.cache_ttl_seconds,
+                        fail_open_recommended = EXCLUDED.fail_open_recommended,
+                        routing_policy = EXCLUDED.routing_policy,
+                        is_revoked = EXCLUDED.is_revoked,
+                        expires_at = EXCLUDED.expires_at,
+                        rotated_at = EXCLUDED.rotated_at
+                    """
+                ),
+                {
+                    **rec,
+                    "routing_policy": json.dumps(rec["routing_policy"]),
+                    "expires_at": exp_dt,
+                    "rotated_at": rot_dt,
+                },
+            )
+
+
+async def pg_delete_virtual_key(pg_session_factory: Any, tenant_id: str, vk_id: str) -> None:
+    if pg_session_factory is None:
+        return
+    async with pg_session_factory() as session:
+        async with session.begin():
+            await session.execute(text("SELECT set_config('app.current_tenant', :tid, true)"), {"tid": tenant_id})
+            await session.execute(
+                text("DELETE FROM virtual_keys WHERE tenant_id = :tid AND id = :vk_id"),
+                {"tid": tenant_id, "vk_id": vk_id},
+            )
+
+
+async def pg_revoke_jti(pg_session_factory: Any, jti: str, user_id: str, expires_ts: float) -> None:
+    if pg_session_factory is None:
+        return
+    try:
+        uuid.UUID(jti)
+    except ValueError:
+        return
+    exp_dt = datetime.fromtimestamp(expires_ts, tz=timezone.utc)
+    async with pg_session_factory() as session:
+        async with session.begin():
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO revoked_jwts (jti, user_id, expires_at)
+                    VALUES (:jti, :uid, :exp)
+                    ON CONFLICT (jti) DO NOTHING
+                    """
+                ),
+                {"jti": jti, "uid": user_id, "exp": exp_dt},
+            )
+
+
+async def pg_revoke_all_user_sessions(pg_session_factory: Any, user_id: str, ts: float) -> None:
+    if pg_session_factory is None:
+        return
+    dt = datetime.fromtimestamp(ts, tz=timezone.utc)
+    async with pg_session_factory() as session:
+        async with session.begin():
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO user_revocations (user_id, revoked_before)
+                    VALUES (:uid, :ts)
+                    ON CONFLICT (user_id) DO UPDATE SET revoked_before = EXCLUDED.revoked_before
+                    """
+                ),
+                {"uid": user_id, "ts": dt},
+            )
