@@ -20,6 +20,9 @@ class Principal:
     tenant_id: uuid.UUID | None
     role: str
     email: str
+    jti: str = ""
+    iat: int = 0
+    exp: int = 0
 
 
 def generate_dev_jwks() -> tuple[bytes, bytes]:
@@ -43,6 +46,7 @@ def issue_session_jwt(
 ) -> str:
     now = datetime.now(timezone.utc)
     payload = {
+        "jti": str(uuid.uuid4()),
         "iss": issuer,
         "aud": "brim-api",
         "sub": str(user_id),
@@ -74,11 +78,21 @@ def get_current_principal(
         user_id = uuid.UUID(claims["sub"])
         tenant_id = uuid.UUID(claims["tenant_id"]) if claims.get("tenant_id") else None
         claim_role = claims["role"]
+        jti = str(claims.get("jti", ""))
+        iat = int(claims.get("iat", 0))
+        exp = int(claims.get("exp", 0))
     except Exception as exc:
         raise ProblemDetailError(401, "UNAUTHORIZED", "Invalid token", "Token verification failed.") from exc
 
+    store = request.app.state.store
+    if jti and jti in store.revoked_jtis:
+        raise ProblemDetailError(401, "SESSION_REVOKED", "Session logged out", "Please log in again.")
+    revoked_before = store.user_revoked_before.get(str(user_id))
+    if revoked_before is not None and iat <= revoked_before:
+        raise ProblemDetailError(401, "SESSION_REVOKED", "Session invalidated", "All sessions were signed out.")
+
     if tenant_id is not None:
-        memberships = request.app.state.store.memberships
+        memberships = store.memberships
         db_role = memberships.get((str(tenant_id), str(user_id)))
         if db_role is None:
             raise ProblemDetailError(403, "FORBIDDEN", "No tenant membership", "User is not a member of this tenant.")
