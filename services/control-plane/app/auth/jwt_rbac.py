@@ -98,7 +98,15 @@ def get_current_principal(
             raise ProblemDetailError(403, "FORBIDDEN", "No tenant membership", "User is not a member of this tenant.")
         claim_role = db_role
 
-    return Principal(user_id=user_id, tenant_id=tenant_id, role=claim_role, email=claims.get("email", ""))
+    return Principal(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        role=claim_role,
+        email=claims.get("email", ""),
+        jti=jti,
+        iat=iat,
+        exp=exp,
+    )
 
 
 def require_role(*allowed_roles: str) -> Callable[[Principal], Principal]:
@@ -125,17 +133,19 @@ class DevTokenRequest(BaseModel):
     tenant_id: str | None = None
 
 
-def build_dev_auth_router(priv_pem: bytes) -> APIRouter:
+def build_dev_auth_router(_priv_pem: bytes | None = None) -> APIRouter:
     router = APIRouter(tags=["dev-auth"])
 
     @router.post("/dev/token")
-    async def issue_dev_token(body: DevTokenRequest) -> dict[str, str]:
+    async def issue_dev_token(body: DevTokenRequest, request: Request) -> dict[str, str]:
         if body.role not in ROLES:
             raise ProblemDetailError(422, "INVALID_ROLE", "Unknown role", f"Role must be one of {sorted(ROLES)}.")
+        priv = getattr(request.app.state, "jwt_priv_pem", b"") or _priv_pem or b""
         now = datetime.now(timezone.utc)
         sub = str(uuid.uuid5(uuid.NAMESPACE_DNS, body.email))
         payload = {
-            "iss": "brim-local",
+            "jti": str(uuid.uuid4()),
+            "iss": request.app.state.jwt_issuer,
             "aud": "brim-api",
             "sub": sub,
             "email": body.email,
@@ -144,6 +154,6 @@ def build_dev_auth_router(priv_pem: bytes) -> APIRouter:
             "iat": int(now.timestamp()),
             "exp": int((now + timedelta(hours=8)).timestamp()),
         }
-        return {"access_token": jwt.encode(payload, priv_pem, algorithm="RS256"), "token_type": "Bearer"}
+        return {"access_token": jwt.encode(payload, priv, algorithm="RS256"), "token_type": "Bearer"}
 
     return router
