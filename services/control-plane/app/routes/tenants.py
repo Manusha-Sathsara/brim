@@ -7,6 +7,14 @@ from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 
 from app.auth.jwt_rbac import Principal, require_role, require_tenant_role
+from app.persistence import (
+    pg_delete_membership,
+    pg_delete_pending_invite,
+    pg_delete_tenant,
+    pg_upsert_membership,
+    pg_upsert_pending_invite,
+    pg_upsert_tenant_and_owner,
+)
 from app.routes.idempotency import check_idempotency, hash_payload, save_idempotency
 from brim_shared.errors import ProblemDetailError
 
@@ -19,8 +27,18 @@ class CreateTenantRequest(BaseModel):
     custody_mode: Literal["ZERO_CUSTODY", "ENVELOPE_VAULT", "BYOC_SELF_HOSTED"] = "ENVELOPE_VAULT"
 
 
+class UpdateTenantRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    custody_mode: Literal["ZERO_CUSTODY", "ENVELOPE_VAULT", "BYOC_SELF_HOSTED"] | None = None
+    payload_retention_enabled: bool | None = None
+
+
 class InviteMemberRequest(BaseModel):
     email: str
+    role: Literal["OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR"]
+
+
+class UpdateMemberRoleRequest(BaseModel):
     role: Literal["OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR"]
 
 
