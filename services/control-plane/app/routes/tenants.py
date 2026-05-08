@@ -191,6 +191,18 @@ async def list_tenant_members(
         for (t, uid), role in store.memberships.items()
         if t == tid
     ]
+    invited = [
+        {
+            "user_id": f"invite:{em}",
+            "full_name": "",
+            "email": em,
+            "role": role,
+            "status": "INVITED",
+        }
+        for (t, em), role in store.pending_invites.items()
+        if t == tid
+    ]
+    return [*active, *invited]
 
 
 @router.post("/members", status_code=201)
@@ -199,9 +211,115 @@ async def add_tenant_member(
     request: Request,
     principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
 ) -> dict[str, str]:
+    if body.role == "OWNER" and principal.role != "OWNER":
+        raise ProblemDetailError(403, "FORBIDDEN", "Owner role restricted", "Only workspace owners can assign the OWNER role.")
     email_norm = body.email.strip().lower()
     store = request.app.state.store
-    member_id = store.users_by_email.get(email_norm) or str(uuid.uuid5(uuid.NAMESPACE_DNS, email_norm))
-    store.memberships[(str(principal.tenant_id), member_id)] = body.role
-    store.member_emails[member_id] = email_norm
-    return {"user_id": member_id, "tenant_id": str(principal.tenant_id), "email": email_norm, "role": body.role}
+    tid = str(principal.tenant_id)
+    pg = getattr(request.app.state, "pg_session_factory", None)
+
+    existing_uid = store.users_by_email.get(email_norm)
+    if existing_uid:
+        store.memberships[(tid, existing_uid)] = body.role
+        store.member_emails[existing_uid] = email_norm
+        await pg_upsert_membership(pg, tid, existing_uid, body.role)
+        return {
+            "user_id": existing_uid,
+            "tenant_id": tid,
+            "full_name": str((store.users_by_id.get(existing_uid) or {}).get("full_name", "")),
+            "email": email_norm,
+            "role": body.role,
+            "status": "ACTIVE",
+        }
+
+    # Pre-invite unregistered user cleanly; reconciled automatically when they register.
+    invite_role = "ADMIN" if body.role == "OWNER" else body.role
+    store.pending_invites[(tid, email_norm)] = invite_role
+    await pg_upsert_pending_invite(pg, tid, email_norm, invite_role, str(principal.user_id))
+    return {
+        "user_id": f"invite:{email_norm}",
+        "tenant_id": tid,
+        "full_name": "",
+        "email": email_norm,
+        "role": invite_role,
+        "status": "INVITED",
+    }
+
+
+def _count_owners(store: Any, tid: str) -> int:
+    return sum(1 for (t, _uid), role in store.memberships.items() if t == tid and role == "OWNER")
+
+
+@router.patch("/members/{user_id}")
+async def update_member_role(
+    user_id: str,
+    body: UpdateMemberRoleRequest,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
+) -> dict[str, str]:
+    store = request.app.state.store
+    tid = str(principal.tenant_id)
+    pg = getattr(request.app.state, "pg_session_factory", None)
+
+    if user_id.startswith("invite:"):
+        email_norm = user_id[len("invite:") :].lower()
+        if (tid, email_norm) not in store.pending_invites:
+            raise ProblemDetailError(404, "NOT_FOUND", "Invite not found", "Pending invite missing.")
+        if body.role == "OWNER":
+            raise ProblemDetailError(400, "INVALID_ROLE", "Pending invite cannot be OWNER", "Grant OWNER after user registers.")
+        store.pending_invites[(tid, email_norm)] = body.role
+        await pg_upsert_pending_invite(pg, tid, email_norm, body.role, str(principal.user_id))
+        return {"user_id": user_id, "full_name": "", "email": email_norm, "role": body.role, "status": "INVITED"}
+
+    current_role = store.memberships.get((tid, user_id))
+    if current_role is None:
+        raise ProblemDetailError(404, "NOT_FOUND", "Member not found", "User does not belong to this workspace.")
+    if (body.role == "OWNER" or current_role == "OWNER") and principal.role != "OWNER":
+        raise ProblemDetailError(403, "FORBIDDEN", "Owner permissions required", "Only an OWNER can promote to or demote an OWNER.")
+    if current_role == "OWNER" and body.role != "OWNER" and _count_owners(store, tid) <= 1:
+        raise ProblemDetailError(409, "LAST_OWNER", "Last owner required", "Assign another OWNER before changing this role.")
+
+    store.memberships[(tid, user_id)] = body.role
+    await pg_upsert_membership(pg, tid, user_id, body.role)
+    u = store.users_by_id.get(user_id) or {}
+    return {
+        "user_id": user_id,
+        "full_name": str(u.get("full_name", "")),
+        "email": store.member_emails.get(user_id, str(u.get("email", ""))),
+        "role": body.role,
+        "status": "ACTIVE",
+    }
+
+
+@router.delete("/members/{user_id}", status_code=204)
+async def remove_member(
+    user_id: str,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> None:
+    store = request.app.state.store
+    tid = str(principal.tenant_id)
+    pg = getattr(request.app.state, "pg_session_factory", None)
+
+    is_self = user_id == str(principal.user_id)
+    if not is_self and principal.role not in {"OWNER", "ADMIN"}:
+        raise ProblemDetailError(403, "FORBIDDEN", "Insufficient permissions", "Only OWNER or ADMIN can remove members.")
+
+    if user_id.startswith("invite:"):
+        email_norm = user_id[len("invite:") :].lower()
+        if (tid, email_norm) not in store.pending_invites:
+            raise ProblemDetailError(404, "NOT_FOUND", "Invite not found", "Pending invite missing.")
+        store.pending_invites.pop((tid, email_norm), None)
+        await pg_delete_pending_invite(pg, tid, email_norm)
+        return
+
+    current_role = store.memberships.get((tid, user_id))
+    if current_role is None:
+        raise ProblemDetailError(404, "NOT_FOUND", "Member not found", "User does not belong to this workspace.")
+    if current_role == "OWNER" and principal.role != "OWNER" and not is_self:
+        raise ProblemDetailError(403, "FORBIDDEN", "Owner permissions required", "Only an OWNER can remove another OWNER.")
+    if current_role == "OWNER" and _count_owners(store, tid) <= 1:
+        raise ProblemDetailError(409, "LAST_OWNER", "Last owner required", "Transfer ownership or delete the workspace instead.")
+
+    store.memberships.pop((tid, user_id), None)
+    await pg_delete_membership(pg, tid, user_id)
