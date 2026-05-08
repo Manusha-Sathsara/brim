@@ -76,7 +76,13 @@ def create_company_record(
         resolved_slug = slugify_company(name, store.slugs)
 
     tid = str(uuid.uuid4())
-    record = {"id": tid, "slug": resolved_slug, "name": name, "custody_mode": custody_mode}
+    record = {
+        "id": tid,
+        "slug": resolved_slug,
+        "name": name,
+        "custody_mode": custody_mode,
+        "payload_retention_enabled": False,
+    }
     store.tenants[tid] = record
     store.slugs.add(resolved_slug)
     store.memberships[(tid, owner_id)] = "OWNER"
