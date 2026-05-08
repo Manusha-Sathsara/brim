@@ -103,7 +103,7 @@ async def list_my_tenants(
 async def create_tenant(
     body: CreateTenantRequest,
     request: Request,
-    principal: Principal = Depends(require_role("OWNER", "ADMIN")),
+    principal: Principal = Depends(require_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
     idempotency_key: str = Header(..., alias="Idempotency-Key"),
 ) -> dict[str, Any]:
     store = request.app.state.store
@@ -120,8 +120,57 @@ async def create_tenant(
         custody_mode=body.custody_mode,
         slug=body.slug,
     )
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_upsert_tenant_and_owner(pg, record, str(principal.user_id))
     save_idempotency(store, str(principal.user_id), "create_tenant", idempotency_key, req_hash, 201, record)
     return record
+
+
+@router.patch("/current")
+async def update_current_tenant(
+    body: UpdateTenantRequest,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
+) -> dict[str, Any]:
+    store = request.app.state.store
+    tid = str(principal.tenant_id)
+    tenant = store.tenants.get(tid)
+    if not tenant:
+        raise ProblemDetailError(404, "NOT_FOUND", "Workspace not found", "Active company workspace missing.")
+    if body.name is not None:
+        tenant["name"] = body.name.strip()
+    if body.custody_mode is not None:
+        tenant["custody_mode"] = body.custody_mode
+    if body.payload_retention_enabled is not None:
+        tenant["payload_retention_enabled"] = body.payload_retention_enabled
+
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_upsert_tenant_and_owner(pg, tenant, str(principal.user_id))
+    return {**tenant, "role": principal.role}
+
+
+@router.delete("/current", status_code=204)
+async def delete_current_tenant(
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER")),
+) -> None:
+    store = request.app.state.store
+    tid = str(principal.tenant_id)
+    tenant = store.tenants.pop(tid, None)
+    if not tenant:
+        raise ProblemDetailError(404, "NOT_FOUND", "Workspace not found", "Active company workspace missing.")
+    store.slugs.discard(tenant["slug"])
+    for key in [k for k in list(store.memberships.keys()) if k[0] == tid]:
+        store.memberships.pop(key, None)
+    for key in [k for k in list(store.pending_invites.keys()) if k[0] == tid]:
+        store.pending_invites.pop(key, None)
+    for k_id in [k for k, v in list(store.vault_keys.items()) if v["tenant_id"] == tid]:
+        store.vault_keys.pop(k_id, None)
+    for vk_id in [k for k, v in list(store.virtual_keys.items()) if v["tenant_id"] == tid]:
+        store.virtual_keys.pop(vk_id, None)
+
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_delete_tenant(pg, tid)
 
 
 @router.get("/members")
@@ -131,11 +180,13 @@ async def list_tenant_members(
 ) -> list[dict[str, str]]:
     store = request.app.state.store
     tid = str(principal.tenant_id)
-    return [
+    active = [
         {
             "user_id": uid,
+            "full_name": str((store.users_by_id.get(uid) or {}).get("full_name", "")),
             "email": store.member_emails.get(uid, (store.users_by_id.get(uid) or {}).get("email", "")),
             "role": role,
+            "status": "ACTIVE",
         }
         for (t, uid), role in store.memberships.items()
         if t == tid
