@@ -1,12 +1,14 @@
+from datetime import datetime, timezone
 import hashlib
 import secrets
-import uuid
 from typing import Any, Literal
+import uuid
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, Field
 
 from app.auth.jwt_rbac import Principal, require_tenant_role
+from app.persistence import pg_delete_virtual_key, pg_upsert_vault_key, pg_upsert_virtual_key
 from app.routes.idempotency import check_idempotency, hash_payload, save_idempotency
 from app.vault.envelope import encrypt_upstream_key
 from app.vault.ssrf import validate_custom_base_url
