@@ -297,11 +297,84 @@ async def create_virtual_key(
         "fail_open_recommended": body.fail_open_recommended,
         "routing_policy": body.routing_policy.model_dump(mode="json"),
         "is_revoked": False,
+        "expires_at": body.expires_at,
+        "rotated_at": None,
     }
     store.virtual_keys[vk_id] = record
-    # Store masked replay response in idempotency table so raw virtual_key isn't cached long-term.
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_upsert_virtual_key(pg, record)
     save_idempotency(store, tid, "create_virtual_key", idempotency_key, req_hash, 201, {"id": vk_id, "name": body.name, "key_prefix": record["key_prefix"]})
     return {"id": vk_id, "name": body.name, "virtual_key": raw_vk, "key_prefix": record["key_prefix"]}
+
+
+@router.patch("/virtual-keys/{vk_id}")
+async def update_virtual_key(
+    vk_id: str,
+    body: UpdateVirtualKeyRequest,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS")),
+) -> dict[str, Any]:
+    rec = request.app.state.store.virtual_keys.get(vk_id)
+    if not rec or rec["tenant_id"] != str(principal.tenant_id):
+        raise ProblemDetailError(404, "NOT_FOUND", "Virtual key not found", "Virtual key missing.")
+
+    for field_name in (
+        "name",
+        "daily_cap_microcents",
+        "monthly_cap_microcents",
+        "rpm_limit",
+        "tpm_limit",
+        "loop_max_repeats",
+        "loop_window_seconds",
+        "semantic_cache_enabled",
+        "cache_ttl_seconds",
+        "fail_open_recommended",
+        "expires_at",
+    ):
+        val = getattr(body, field_name)
+        if val is not None:
+            rec[field_name] = val.strip() if isinstance(val, str) and field_name == "name" else val
+    if body.routing_policy is not None:
+        rec["routing_policy"] = body.routing_policy.model_dump(mode="json")
+    if body.is_revoked is not None:
+        rec["is_revoked"] = body.is_revoked
+        if request.app.state.redis is not None:
+            if body.is_revoked:
+                await request.app.state.redis.set(f"brm:revoked:{rec['key_sha256']}", "1")
+            else:
+                await request.app.state.redis.delete(f"brm:revoked:{rec['key_sha256']}")
+
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_upsert_virtual_key(pg, rec)
+    return _serialize_virtual_key(rec)
+
+
+@router.post("/virtual-keys/{vk_id}/rotate")
+async def rotate_virtual_key(
+    vk_id: str,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
+) -> dict[str, Any]:
+    rec = request.app.state.store.virtual_keys.get(vk_id)
+    if not rec or rec["tenant_id"] != str(principal.tenant_id):
+        raise ProblemDetailError(404, "NOT_FOUND", "Virtual key not found", "Virtual key missing.")
+
+    old_sha = rec["key_sha256"]
+    if request.app.state.redis is not None:
+        await request.app.state.redis.set(f"brm:revoked:{old_sha}", "1")
+
+    raw_vk = f"brm_vk_{secrets.token_urlsafe(24)}"
+    rec["key_prefix"] = raw_vk[:12]
+    rec["key_sha256"] = hashlib.sha256(raw_vk.encode()).hexdigest()
+    rec["is_revoked"] = False
+    rec["rotated_at"] = datetime.now(timezone.utc).isoformat()
+
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_upsert_virtual_key(pg, rec)
+    return {
+        **_serialize_virtual_key(rec),
+        "virtual_key": raw_vk,
+    }
 
 
 @router.post("/virtual-keys/{vk_id}/revoke")
@@ -315,6 +388,25 @@ async def revoke_virtual_key(
         raise ProblemDetailError(404, "NOT_FOUND", "Virtual key not found", "Virtual key missing.")
     rec["is_revoked"] = True
     if request.app.state.redis is not None:
-        # Permanent revocation: no TTL so revoked keys never resurrect.
         await request.app.state.redis.set(f"brm:revoked:{rec['key_sha256']}", "1")
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_upsert_virtual_key(pg, rec)
     return {"id": vk_id, "is_revoked": True}
+
+
+@router.delete("/virtual-keys/{vk_id}", status_code=204)
+async def delete_virtual_key(
+    vk_id: str,
+    request: Request,
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
+) -> None:
+    store = request.app.state.store
+    rec = store.virtual_keys.get(vk_id)
+    tid = str(principal.tenant_id)
+    if not rec or rec["tenant_id"] != tid:
+        raise ProblemDetailError(404, "NOT_FOUND", "Virtual key not found", "Virtual key missing.")
+    if request.app.state.redis is not None:
+        await request.app.state.redis.set(f"brm:revoked:{rec['key_sha256']}", "1")
+    store.virtual_keys.pop(vk_id, None)
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_delete_virtual_key(pg, tid, vk_id)
