@@ -55,6 +55,7 @@ async function proxyRequest(request: NextRequest, context: { params: Promise<{ p
 
     const outHeaders = new Headers({
       "content-type": upstream.headers.get("content-type") || "application/json",
+      "cache-control": "no-store, private",
     });
     const setCookies =
       typeof upstream.headers.getSetCookie === "function"
@@ -88,6 +89,14 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
 }
 
 export async function POST(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  return proxyRequest(request, context);
+}
+
+export async function PATCH(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  return proxyRequest(request, context);
+}
+
+export async function PUT(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   return proxyRequest(request, context);
 }
 
