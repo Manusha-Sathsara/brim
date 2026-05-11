@@ -1,5 +1,7 @@
 export type CustodyMode = "ZERO_CUSTODY" | "ENVELOPE_VAULT" | "BYOC_SELF_HOSTED";
 
+export type MemberRole = "OWNER" | "ADMIN" | "FINOPS" | "DEVELOPER" | "AUDITOR";
+
 export interface UserProfile {
   id: string;
   full_name: string;
@@ -11,21 +13,25 @@ export interface CompanyRecord {
   slug: string;
   name: string;
   custody_mode: CustodyMode;
-  role?: string;
+  payload_retention_enabled?: boolean;
+  role?: MemberRole | string;
 }
 
 export interface AuthSessionPayload {
   access_token?: string;
   user: UserProfile;
   active_tenant_id: string | null;
-  role?: string;
+  role?: MemberRole | string;
   companies: CompanyRecord[];
+  exp?: number;
 }
 
 export interface TeamMember {
   user_id: string;
+  full_name?: string;
   email: string;
-  role: string;
+  role: MemberRole | string;
+  status?: "ACTIVE" | "INVITED";
 }
 
 export interface VaultKeySummary {
@@ -33,6 +39,7 @@ export interface VaultKeySummary {
   provider: string;
   label: string;
   masked_preview: string;
+  custom_base_url?: string | null;
   is_active: boolean;
 }
 
