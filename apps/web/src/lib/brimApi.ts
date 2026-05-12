@@ -43,17 +43,30 @@ export interface VaultKeySummary {
   is_active: boolean;
 }
 
+export interface RoutingPolicy {
+  mode: "balanced" | "economy" | "flagship";
+  primary: { vault_key_id: string; model: string };
+  economy?: { vault_key_id: string; model: string } | null;
+  fallbacks: Array<{ vault_key_id: string; model: string; trigger_on: Array<"429" | "5xx" | "timeout"> }>;
+}
+
 export interface VirtualKeySummary {
   id: string;
   name: string;
   key_prefix: string;
   daily_cap_microcents: number;
   monthly_cap_microcents: number;
+  rpm_limit?: number;
+  tpm_limit?: number;
   loop_max_repeats: number;
   loop_window_seconds: number;
   semantic_cache_enabled: boolean;
+  cache_ttl_seconds?: number;
   fail_open_recommended: boolean;
+  routing_policy?: RoutingPolicy;
   is_revoked: boolean;
+  expires_at?: string | null;
+  rotated_at?: string | null;
 }
 
 export interface UsageEventItem {
