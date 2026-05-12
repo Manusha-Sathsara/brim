@@ -98,7 +98,33 @@ export interface RagInvestigationResult {
   citations: Array<{ chunk_id: string; source_ref?: string; quote: string }>;
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 const BASE = "/api/brim";
+const SYNC_CHANNEL = "brim_session_sync";
+
+export type SessionSyncEvent = "LOGIN" | "LOGOUT" | "COMPANY_SWITCH" | "PROFILE_UPDATE" | "COMPANIES_CHANGE";
+
+export function broadcastSessionSync(type: SessionSyncEvent): void {
+  if (typeof window === "undefined") return;
+  try {
+    if ("BroadcastChannel" in window) {
+      const ch = new BroadcastChannel(SYNC_CHANNEL);
+      ch.postMessage({ type, ts: Date.now() });
+      ch.close();
+    }
+    window.localStorage.setItem("brim_session_evt", `${type}:${Date.now()}`);
+  } catch {
+    // ignore storage errors in private contexts
+  }
+}
 
 function makeIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -129,6 +155,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}, token?: stri
     ...options,
     headers,
     credentials: "include",
+    cache: "no-store",
   });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
@@ -138,7 +165,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}, token?: stri
     } catch {
       // ignore non-json errors
     }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status);
   }
   if (res.status === 204) {
     return undefined as T;
@@ -153,10 +180,12 @@ export async function registerUser(payload: {
   company_name?: string;
   custody_mode?: CustodyMode;
 }): Promise<AuthSessionPayload> {
-  return apiFetch<AuthSessionPayload>("/api/v1/auth/register", {
+  const res = await apiFetch<AuthSessionPayload>("/api/v1/auth/register", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  broadcastSessionSync("LOGIN");
+  return res;
 }
 
 export async function loginUser(payload: {
@@ -164,22 +193,58 @@ export async function loginUser(payload: {
   password: string;
   tenant_id?: string;
 }): Promise<AuthSessionPayload> {
-  return apiFetch<AuthSessionPayload>("/api/v1/auth/login", {
+  const res = await apiFetch<AuthSessionPayload>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  broadcastSessionSync("LOGIN");
+  return res;
+}
+
+export async function refreshSession(token?: string | null): Promise<AuthSessionPayload> {
+  return apiFetch<AuthSessionPayload>("/api/v1/auth/refresh", { method: "POST" }, token);
 }
 
 export async function logoutUser(): Promise<void> {
   await apiFetch("/api/v1/auth/logout", { method: "POST" });
+  broadcastSessionSync("LOGOUT");
+}
+
+export async function logoutAllSessions(): Promise<void> {
+  await apiFetch("/api/v1/auth/logout-all", { method: "POST" });
+  broadcastSessionSync("LOGOUT");
 }
 
 export async function fetchMe(token?: string | null): Promise<AuthSessionPayload> {
   return apiFetch<AuthSessionPayload>("/api/v1/auth/me", { method: "GET" }, token);
 }
 
+export async function updateProfile(
+  payload: { full_name?: string; email?: string },
+  token?: string | null,
+): Promise<AuthSessionPayload> {
+  const res = await apiFetch<AuthSessionPayload>(
+    "/api/v1/auth/me",
+    { method: "PATCH", body: JSON.stringify(payload) },
+    token,
+  );
+  broadcastSessionSync("PROFILE_UPDATE");
+  return res;
+}
+
+export async function changePassword(
+  payload: { current_password: string; new_password: string },
+  token?: string | null,
+): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(
+    "/api/v1/auth/change-password",
+    { method: "POST", body: JSON.stringify(payload) },
+    token,
+  );
+}
+
 export async function switchCompany(tenantId: string, token?: string | null): Promise<AuthSessionPayload> {
-  return apiFetch<AuthSessionPayload>(
+  const res = await apiFetch<AuthSessionPayload>(
     "/api/v1/auth/switch-company",
     { method: "POST", body: JSON.stringify({ tenant_id: tenantId }) },
     token,
