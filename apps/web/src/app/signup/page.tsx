@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { BrimLogo } from "@/components/BrimLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { registerUser } from "@/lib/brimApi";
+import { fetchMe, registerUser } from "@/lib/brimApi";
 
 export default function SignupPage() {
   const router = useRouter();
