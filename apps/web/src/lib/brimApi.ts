@@ -249,13 +249,35 @@ export async function switchCompany(tenantId: string, token?: string | null): Pr
     { method: "POST", body: JSON.stringify({ tenant_id: tenantId }) },
     token,
   );
+  broadcastSessionSync("COMPANY_SWITCH");
+  return res;
 }
 
 export async function createCompany(
   payload: { name: string; slug?: string; custody_mode: CustodyMode },
   token?: string | null,
 ): Promise<CompanyRecord> {
-  return apiFetch<CompanyRecord>("/api/v1/tenants", { method: "POST", body: JSON.stringify(payload) }, token);
+  const res = await apiFetch<CompanyRecord>("/api/v1/tenants", { method: "POST", body: JSON.stringify(payload) }, token);
+  broadcastSessionSync("COMPANIES_CHANGE");
+  return res;
+}
+
+export async function updateCurrentCompany(
+  payload: { name?: string; custody_mode?: CustodyMode; payload_retention_enabled?: boolean },
+  token?: string | null,
+): Promise<CompanyRecord> {
+  const res = await apiFetch<CompanyRecord>(
+    "/api/v1/tenants/current",
+    { method: "PATCH", body: JSON.stringify(payload) },
+    token,
+  );
+  broadcastSessionSync("COMPANIES_CHANGE");
+  return res;
+}
+
+export async function deleteCurrentCompany(token?: string | null): Promise<void> {
+  await apiFetch("/api/v1/tenants/current", { method: "DELETE" }, token);
+  broadcastSessionSync("COMPANIES_CHANGE");
 }
 
 export async function listCompanies(token?: string | null): Promise<CompanyRecord[]> {
@@ -273,6 +295,22 @@ export async function inviteTeamMember(
   return apiFetch<TeamMember>("/api/v1/tenants/members", { method: "POST", body: JSON.stringify(payload) }, token);
 }
 
+export async function updateTeamMemberRole(
+  userId: string,
+  role: MemberRole,
+  token?: string | null,
+): Promise<TeamMember> {
+  return apiFetch<TeamMember>(
+    `/api/v1/tenants/members/${encodeURIComponent(userId)}`,
+    { method: "PATCH", body: JSON.stringify({ role }) },
+    token,
+  );
+}
+
+export async function removeTeamMember(userId: string, token?: string | null): Promise<void> {
+  await apiFetch(`/api/v1/tenants/members/${encodeURIComponent(userId)}`, { method: "DELETE" }, token);
+}
+
 export async function storeVaultKey(
   token: string | null | undefined,
   payload: { provider: string; label: string; api_key: string; custom_base_url?: string | null },
@@ -284,16 +322,36 @@ export async function listVaultKeys(token?: string | null): Promise<VaultKeySumm
   return apiFetch<VaultKeySummary[]>("/api/v1/vault/keys", { method: "GET" }, token);
 }
 
+export async function updateVaultKey(
+  keyId: string,
+  payload: { label?: string; api_key?: string; custom_base_url?: string | null },
+  token?: string | null,
+): Promise<VaultKeySummary> {
+  return apiFetch<VaultKeySummary>(
+    `/api/v1/vault/keys/${encodeURIComponent(keyId)}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export async function deleteVaultKey(keyId: string, token?: string | null): Promise<void> {
+  await apiFetch(`/api/v1/vault/keys/${encodeURIComponent(keyId)}`, { method: "DELETE" }, token);
+}
+
 export async function createVirtualKey(
   token: string | null | undefined,
   payload: {
     name: string;
     daily_cap_microcents: number;
     monthly_cap_microcents: number;
+    rpm_limit?: number;
+    tpm_limit?: number;
     loop_max_repeats: number;
     loop_window_seconds: number;
     semantic_cache_enabled: boolean;
+    cache_ttl_seconds?: number;
     fail_open_recommended: boolean;
+    expires_at?: string | null;
     vault_key_id: string;
     model: string;
   },
@@ -320,8 +378,48 @@ export async function listVirtualKeys(token?: string | null): Promise<VirtualKey
   return apiFetch<VirtualKeySummary[]>("/api/v1/virtual-keys", { method: "GET" }, token);
 }
 
+export async function updateVirtualKey(
+  vkId: string,
+  payload: Partial<{
+    name: string;
+    daily_cap_microcents: number;
+    monthly_cap_microcents: number;
+    rpm_limit: number;
+    tpm_limit: number;
+    loop_max_repeats: number;
+    loop_window_seconds: number;
+    semantic_cache_enabled: boolean;
+    cache_ttl_seconds: number;
+    fail_open_recommended: boolean;
+    expires_at: string | null;
+    is_revoked: boolean;
+  }>,
+  token?: string | null,
+): Promise<VirtualKeySummary> {
+  return apiFetch<VirtualKeySummary>(
+    `/api/v1/virtual-keys/${encodeURIComponent(vkId)}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export async function rotateVirtualKey(
+  vkId: string,
+  token?: string | null,
+): Promise<VirtualKeySummary & { virtual_key: string }> {
+  return apiFetch<VirtualKeySummary & { virtual_key: string }>(
+    `/api/v1/virtual-keys/${encodeURIComponent(vkId)}/rotate`,
+    { method: "POST" },
+    token,
+  );
+}
+
 export async function revokeVirtualKey(token: string | null | undefined, vkId: string): Promise<void> {
-  await apiFetch(`/api/v1/virtual-keys/${vkId}/revoke`, { method: "POST" }, token);
+  await apiFetch(`/api/v1/virtual-keys/${encodeURIComponent(vkId)}/revoke`, { method: "POST" }, token);
+}
+
+export async function deleteVirtualKey(vkId: string, token?: string | null): Promise<void> {
+  await apiFetch(`/api/v1/virtual-keys/${encodeURIComponent(vkId)}`, { method: "DELETE" }, token);
 }
 
 export async function fetchUsageEvents(token?: string | null, limit = 50): Promise<{ events: UsageEventItem[] }> {
