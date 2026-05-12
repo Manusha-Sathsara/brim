@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { BrimLogo } from "@/components/BrimLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { loginUser } from "@/lib/brimApi";
+import { fetchMe, loginUser } from "@/lib/brimApi";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,6 +14,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void fetchMe()
+      .then((me) => {
+        router.replace(me.companies.length === 0 ? "/onboarding" : "/app");
+      })
+      .catch(() => undefined);
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
