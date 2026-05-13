@@ -127,9 +127,27 @@ export function SessionProvider({
   };
 
   const logout = async () => {
-    await logoutUser();
-    setUser(null);
-    router.replace("/login");
+    try {
+      await logoutUser();
+    } finally {
+      setUser(null);
+      setCompanies([]);
+      setActiveTenantId(null);
+      setRole(null);
+      router.replace("/login");
+    }
+  };
+
+  const logoutAll = async () => {
+    try {
+      await logoutAllSessions();
+    } finally {
+      setUser(null);
+      setCompanies([]);
+      setActiveTenantId(null);
+      setRole(null);
+      router.replace("/login");
+    }
   };
 
   const activeCompany = companies.find((c) => c.id === activeTenantId) ?? companies[0] ?? null;
@@ -141,10 +159,13 @@ export function SessionProvider({
         companies,
         activeTenantId,
         activeCompany,
+        role: role || activeCompany?.role || null,
         loading,
+        error,
         refresh,
         selectCompany,
         logout,
+        logoutAll,
       }}
     >
       {children}
