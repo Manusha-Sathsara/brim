@@ -1,11 +1,15 @@
 "use client";
 
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ApiError,
   CompanyRecord,
   fetchMe,
+  logoutAllSessions,
   logoutUser,
+  MemberRole,
+  refreshSession,
   switchCompany,
   UserProfile,
 } from "@/lib/brimApi";
@@ -15,10 +19,13 @@ interface SessionContextValue {
   companies: CompanyRecord[];
   activeTenantId: string | null;
   activeCompany: CompanyRecord | null;
+  role: MemberRole | string | null;
   loading: boolean;
+  error: string | null;
   refresh: () => Promise<void>;
   selectCompany: (tenantId: string) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
