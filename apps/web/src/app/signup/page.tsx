@@ -17,6 +17,14 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    void fetchMe()
+      .then((me) => {
+        router.replace(me.companies.length === 0 ? "/onboarding" : "/app");
+      })
+      .catch(() => undefined);
+  }, [router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
