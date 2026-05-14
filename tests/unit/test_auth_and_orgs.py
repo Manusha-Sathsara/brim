@@ -88,3 +88,25 @@ def test_register_login_cookie_session_and_company_switching() -> None:
         )
         assert good_login.status_code == 200
         assert len(good_login.json()["companies"]) == 2
+
+
+def test_crud_invite_reconciliation_rbac_and_profile_updates() -> None:
+    app = create_app(app_env="local", dev_auth_enabled=True, kek_pub_pem=None)
+    from app.auth.jwt_rbac import generate_dev_jwks
+    _, kek_pub = generate_dev_jwks()
+    app.state.kek_pub_pem = kek_pub
+
+    with TestClient(app) as owner_client, TestClient(app) as teammate_client:
+        # Owner registers and creates workspace
+        reg = owner_client.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "Alex Chen",
+                "email": "alex@brim.test",
+                "password": "super-secret-password",
+                "company_name": "Nexus Compute",
+            },
+        )
+        assert reg.status_code == 201
+        nexus_id = reg.json()["active_tenant_id"]
+
