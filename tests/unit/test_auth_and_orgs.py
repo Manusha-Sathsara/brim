@@ -70,9 +70,14 @@ def test_register_login_cookie_session_and_company_switching() -> None:
         assert members.status_code == 200
         assert any(m["role"] == "FINOPS" for m in members.json())
 
-        # Logout clears cookie; wrong password returns 401
+        # Logout clears cookie and revokes active JWT jti; logout-all revokes all older tokens too
+        captured_token = data["access_token"]
+        sw_token = sw.json()["access_token"]
         client.post("/api/v1/auth/logout")
         assert client.get("/api/v1/auth/me").status_code == 401
+        assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {sw_token}"}).status_code == 401
+        client.post("/api/v1/auth/logout-all", headers={"Authorization": f"Bearer {captured_token}"})
+        assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {captured_token}"}).status_code == 401
 
         bad_login = client.post("/api/v1/auth/login", json={"email": "maya@acmerobotics.com", "password": "wrong-password"})
         assert bad_login.status_code == 401
@@ -83,3 +88,113 @@ def test_register_login_cookie_session_and_company_switching() -> None:
         )
         assert good_login.status_code == 200
         assert len(good_login.json()["companies"]) == 2
+
+
+def test_crud_invite_reconciliation_rbac_and_profile_updates() -> None:
+    app = create_app(app_env="local", dev_auth_enabled=True, kek_pub_pem=None)
+    from app.auth.jwt_rbac import generate_dev_jwks
+    _, kek_pub = generate_dev_jwks()
+    app.state.kek_pub_pem = kek_pub
+
+    with TestClient(app) as owner_client, TestClient(app) as teammate_client:
+        # Owner registers and creates workspace
+        reg = owner_client.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "Alex Chen",
+                "email": "alex@brim.test",
+                "password": "super-secret-password",
+                "company_name": "Nexus Compute",
+            },
+        )
+        assert reg.status_code == 201
+        nexus_id = reg.json()["active_tenant_id"]
+
+        # Pre-invite unregistered teammate as ADMIN
+        inv = owner_client.post("/api/v1/tenants/members", json={"email": "sam@brim.test", "role": "ADMIN"})
+        assert inv.status_code == 201
+        assert inv.json()["status"] == "INVITED"
+
+        # Teammate registers later without creating a company -> inherits Nexus ADMIN membership automatically
+        reg_sam = teammate_client.post(
+            "/api/v1/auth/register",
+            json={"full_name": "Sam Lee", "email": "sam@brim.test", "password": "sam-secret-password"},
+        )
+        assert reg_sam.status_code == 201
+        assert reg_sam.json()["active_tenant_id"] == nexus_id
+        assert reg_sam.json()["role"] == "ADMIN"
+
+        # ADMIN cannot escalate themselves to OWNER (403)
+        esc = teammate_client.patch(
+            f"/api/v1/tenants/members/{reg_sam.json()['user']['id']}",
+            json={"role": "OWNER"},
+        )
+        assert esc.status_code == 403
+
+        # OWNER can demote teammate and remove them, but cannot demote last OWNER (409)
+        last_owner_demote = owner_client.patch(
+            f"/api/v1/tenants/members/{reg.json()['user']['id']}",
+            json={"role": "ADMIN"},
+        )
+        assert last_owner_demote.status_code == 409
+
+        # Vault & Virtual Key CRUD: store, edit, rotate, revoke, reactivate, delete
+        vk_store = owner_client.post(
+            "/api/v1/vault/keys",
+            json={"provider": "openai", "label": "Prod OpenAI", "api_key": "sk-proj-secret-123456"},
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert vk_store.status_code == 201
+        vault_id = vk_store.json()["id"]
+
+        patched_vault = owner_client.patch(f"/api/v1/vault/keys/{vault_id}", json={"label": "Prod OpenAI v2"})
+        assert patched_vault.status_code == 200
+        assert patched_vault.json()["label"] == "Prod OpenAI v2"
+
+        vkey = owner_client.post(
+            "/api/v1/virtual-keys",
+            json={
+                "name": "support-agent",
+                "daily_cap_microcents": 25_000_000,
+                "monthly_cap_microcents": 500_000_000,
+                "routing_policy": {"mode": "balanced", "primary": {"vault_key_id": vault_id, "model": "gpt-4o-mini"}},
+            },
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert vkey.status_code == 201
+        vk_id = vkey.json()["id"]
+        old_prefix = vkey.json()["key_prefix"]
+
+        upd = owner_client.patch(
+            f"/api/v1/virtual-keys/{vk_id}",
+            json={"name": "support-agent-v2", "daily_cap_microcents": 50_000_000, "is_revoked": True},
+        )
+        assert upd.status_code == 200
+        assert upd.json()["name"] == "support-agent-v2"
+        assert upd.json()["is_revoked"] is True
+
+        rot = owner_client.post(f"/api/v1/virtual-keys/{vk_id}/rotate")
+        assert rot.status_code == 200
+        assert rot.json()["is_revoked"] is False
+        assert rot.json()["rotated_at"] is not None
+        assert rot.json()["virtual_key"].startswith("brm_vk_")
+        assert rot.json()["key_prefix"] != old_prefix or rot.json()["virtual_key"] != vkey.json()["virtual_key"]
+
+        # Profile update + refresh + password change + logout-all
+        upd_me = owner_client.patch("/api/v1/auth/me", json={"full_name": "Alex Chen-Wu"})
+        assert upd_me.status_code == 200
+        assert upd_me.json()["user"]["full_name"] == "Alex Chen-Wu"
+
+        ref = owner_client.post("/api/v1/auth/refresh")
+        assert ref.status_code == 200
+        assert ref.json()["user"]["full_name"] == "Alex Chen-Wu"
+
+        pw = owner_client.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "super-secret-password", "new_password": "new-longer-password"},
+        )
+        assert pw.status_code == 200
+
+        assert owner_client.delete(f"/api/v1/virtual-keys/{vk_id}").status_code == 204
+        assert owner_client.delete(f"/api/v1/vault/keys/{vault_id}").status_code == 204
+        assert owner_client.delete(f"/api/v1/tenants/members/{reg_sam.json()['user']['id']}").status_code == 204

@@ -1,11 +1,15 @@
 "use client";
 
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ApiError,
   CompanyRecord,
   fetchMe,
+  logoutAllSessions,
   logoutUser,
+  MemberRole,
+  refreshSession,
   switchCompany,
   UserProfile,
 } from "@/lib/brimApi";
@@ -15,10 +19,13 @@ interface SessionContextValue {
   companies: CompanyRecord[];
   activeTenantId: string | null;
   activeCompany: CompanyRecord | null;
+  role: MemberRole | string | null;
   loading: boolean;
+  error: string | null;
   refresh: () => Promise<void>;
   selectCompany: (tenantId: string) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -34,20 +41,32 @@ export function SessionProvider({
   const [user, setUser] = useState<UserProfile | null>(null);
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [activeTenantId, setActiveTenantId] = useState<string | null>(null);
+  const [role, setRole] = useState<MemberRole | string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const expRef = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
+    setError(null);
     try {
       const me = await fetchMe();
       setUser(me.user);
       setCompanies(me.companies);
       setActiveTenantId(me.active_tenant_id || (me.companies[0]?.id ?? null));
-    } catch {
-      setUser(null);
-      setCompanies([]);
-      setActiveTenantId(null);
-      if (requireAuth) {
-        router.replace("/login");
+      setRole(me.role || (me.companies[0]?.role ?? null));
+      expRef.current = me.exp ?? null;
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setUser(null);
+        setCompanies([]);
+        setActiveTenantId(null);
+        setRole(null);
+        expRef.current = null;
+        if (requireAuth) {
+          router.replace("/login");
+        }
+      } else {
+        setError(err instanceof Error ? err.message : "Unable to reach Brim control plane.");
       }
     } finally {
       setLoading(false);
@@ -58,16 +77,77 @@ export function SessionProvider({
     void refresh();
   }, [refresh]);
 
+  // Keep session valid seamlessly across open tabs & sliding renewal before expiry.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "brim_session_evt") {
+        void refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("storage", onStorage);
+
+    let bc: BroadcastChannel | null = null;
+    if ("BroadcastChannel" in window) {
+      bc = new BroadcastChannel("brim_session_sync");
+      bc.onmessage = () => {
+        void refresh();
+      };
+    }
+
+    const slidingTimer = window.setInterval(() => {
+      if (expRef.current && expRef.current * 1000 - Date.now() < 60 * 60 * 1000) {
+        void refreshSession().then((res) => {
+          setUser(res.user);
+          setCompanies(res.companies);
+          setActiveTenantId(res.active_tenant_id);
+          if (res.role) setRole(res.role);
+        }).catch(() => undefined);
+      }
+    }, 5 * 60 * 1000);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("storage", onStorage);
+      bc?.close();
+      window.clearInterval(slidingTimer);
+    };
+  }, [refresh]);
+
   const selectCompany = async (tenantId: string) => {
     const res = await switchCompany(tenantId);
     setActiveTenantId(res.active_tenant_id);
     setCompanies(res.companies);
+    if (res.role) setRole(res.role);
   };
 
   const logout = async () => {
-    await logoutUser();
-    setUser(null);
-    router.replace("/login");
+    try {
+      await logoutUser();
+    } finally {
+      setUser(null);
+      setCompanies([]);
+      setActiveTenantId(null);
+      setRole(null);
+      router.replace("/login");
+    }
+  };
+
+  const logoutAll = async () => {
+    try {
+      await logoutAllSessions();
+    } finally {
+      setUser(null);
+      setCompanies([]);
+      setActiveTenantId(null);
+      setRole(null);
+      router.replace("/login");
+    }
   };
 
   const activeCompany = companies.find((c) => c.id === activeTenantId) ?? companies[0] ?? null;
@@ -79,10 +159,13 @@ export function SessionProvider({
         companies,
         activeTenantId,
         activeCompany,
+        role: role || activeCompany?.role || null,
         loading,
+        error,
         refresh,
         selectCompany,
         logout,
+        logoutAll,
       }}
     >
       {children}

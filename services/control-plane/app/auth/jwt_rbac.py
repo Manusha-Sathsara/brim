@@ -20,6 +20,9 @@ class Principal:
     tenant_id: uuid.UUID | None
     role: str
     email: str
+    jti: str = ""
+    iat: int = 0
+    exp: int = 0
 
 
 def generate_dev_jwks() -> tuple[bytes, bytes]:
@@ -43,6 +46,7 @@ def issue_session_jwt(
 ) -> str:
     now = datetime.now(timezone.utc)
     payload = {
+        "jti": str(uuid.uuid4()),
         "iss": issuer,
         "aud": "brim-api",
         "sub": str(user_id),
@@ -74,17 +78,35 @@ def get_current_principal(
         user_id = uuid.UUID(claims["sub"])
         tenant_id = uuid.UUID(claims["tenant_id"]) if claims.get("tenant_id") else None
         claim_role = claims["role"]
+        jti = str(claims.get("jti", ""))
+        iat = int(claims.get("iat", 0))
+        exp = int(claims.get("exp", 0))
     except Exception as exc:
         raise ProblemDetailError(401, "UNAUTHORIZED", "Invalid token", "Token verification failed.") from exc
 
+    store = request.app.state.store
+    if jti and jti in store.revoked_jtis:
+        raise ProblemDetailError(401, "SESSION_REVOKED", "Session logged out", "Please log in again.")
+    revoked_before = store.user_revoked_before.get(str(user_id))
+    if revoked_before is not None and iat <= revoked_before:
+        raise ProblemDetailError(401, "SESSION_REVOKED", "Session invalidated", "All sessions were signed out.")
+
     if tenant_id is not None:
-        memberships = request.app.state.store.memberships
+        memberships = store.memberships
         db_role = memberships.get((str(tenant_id), str(user_id)))
         if db_role is None:
             raise ProblemDetailError(403, "FORBIDDEN", "No tenant membership", "User is not a member of this tenant.")
         claim_role = db_role
 
-    return Principal(user_id=user_id, tenant_id=tenant_id, role=claim_role, email=claims.get("email", ""))
+    return Principal(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        role=claim_role,
+        email=claims.get("email", ""),
+        jti=jti,
+        iat=iat,
+        exp=exp,
+    )
 
 
 def require_role(*allowed_roles: str) -> Callable[[Principal], Principal]:
@@ -111,17 +133,19 @@ class DevTokenRequest(BaseModel):
     tenant_id: str | None = None
 
 
-def build_dev_auth_router(priv_pem: bytes) -> APIRouter:
+def build_dev_auth_router(_priv_pem: bytes | None = None) -> APIRouter:
     router = APIRouter(tags=["dev-auth"])
 
     @router.post("/dev/token")
-    async def issue_dev_token(body: DevTokenRequest) -> dict[str, str]:
+    async def issue_dev_token(body: DevTokenRequest, request: Request) -> dict[str, str]:
         if body.role not in ROLES:
             raise ProblemDetailError(422, "INVALID_ROLE", "Unknown role", f"Role must be one of {sorted(ROLES)}.")
+        priv = getattr(request.app.state, "jwt_priv_pem", b"") or _priv_pem or b""
         now = datetime.now(timezone.utc)
         sub = str(uuid.uuid5(uuid.NAMESPACE_DNS, body.email))
         payload = {
-            "iss": "brim-local",
+            "jti": str(uuid.uuid4()),
+            "iss": request.app.state.jwt_issuer,
             "aud": "brim-api",
             "sub": sub,
             "email": body.email,
@@ -130,6 +154,6 @@ def build_dev_auth_router(priv_pem: bytes) -> APIRouter:
             "iat": int(now.timestamp()),
             "exp": int((now + timedelta(hours=8)).timestamp()),
         }
-        return {"access_token": jwt.encode(payload, priv_pem, algorithm="RS256"), "token_type": "Bearer"}
+        return {"access_token": jwt.encode(payload, priv, algorithm="RS256"), "token_type": "Bearer"}
 
     return router
