@@ -180,3 +180,21 @@ def test_crud_invite_reconciliation_rbac_and_profile_updates() -> None:
         assert rot.json()["virtual_key"].startswith("brm_vk_")
         assert rot.json()["key_prefix"] != old_prefix or rot.json()["virtual_key"] != vkey.json()["virtual_key"]
 
+        # Profile update + refresh + password change + logout-all
+        upd_me = owner_client.patch("/api/v1/auth/me", json={"full_name": "Alex Chen-Wu"})
+        assert upd_me.status_code == 200
+        assert upd_me.json()["user"]["full_name"] == "Alex Chen-Wu"
+
+        ref = owner_client.post("/api/v1/auth/refresh")
+        assert ref.status_code == 200
+        assert ref.json()["user"]["full_name"] == "Alex Chen-Wu"
+
+        pw = owner_client.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "super-secret-password", "new_password": "new-longer-password"},
+        )
+        assert pw.status_code == 200
+
+        assert owner_client.delete(f"/api/v1/virtual-keys/{vk_id}").status_code == 204
+        assert owner_client.delete(f"/api/v1/vault/keys/{vault_id}").status_code == 204
+        assert owner_client.delete(f"/api/v1/tenants/members/{reg_sam.json()['user']['id']}").status_code == 204
