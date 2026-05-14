@@ -70,9 +70,14 @@ def test_register_login_cookie_session_and_company_switching() -> None:
         assert members.status_code == 200
         assert any(m["role"] == "FINOPS" for m in members.json())
 
-        # Logout clears cookie; wrong password returns 401
+        # Logout clears cookie and revokes active JWT jti; logout-all revokes all older tokens too
+        captured_token = data["access_token"]
+        sw_token = sw.json()["access_token"]
         client.post("/api/v1/auth/logout")
         assert client.get("/api/v1/auth/me").status_code == 401
+        assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {sw_token}"}).status_code == 401
+        client.post("/api/v1/auth/logout-all", headers={"Authorization": f"Bearer {captured_token}"})
+        assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {captured_token}"}).status_code == 401
 
         bad_login = client.post("/api/v1/auth/login", json={"email": "maya@acmerobotics.com", "password": "wrong-password"})
         assert bad_login.status_code == 401
