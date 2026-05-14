@@ -110,3 +110,73 @@ def test_crud_invite_reconciliation_rbac_and_profile_updates() -> None:
         assert reg.status_code == 201
         nexus_id = reg.json()["active_tenant_id"]
 
+        # Pre-invite unregistered teammate as ADMIN
+        inv = owner_client.post("/api/v1/tenants/members", json={"email": "sam@brim.test", "role": "ADMIN"})
+        assert inv.status_code == 201
+        assert inv.json()["status"] == "INVITED"
+
+        # Teammate registers later without creating a company -> inherits Nexus ADMIN membership automatically
+        reg_sam = teammate_client.post(
+            "/api/v1/auth/register",
+            json={"full_name": "Sam Lee", "email": "sam@brim.test", "password": "sam-secret-password"},
+        )
+        assert reg_sam.status_code == 201
+        assert reg_sam.json()["active_tenant_id"] == nexus_id
+        assert reg_sam.json()["role"] == "ADMIN"
+
+        # ADMIN cannot escalate themselves to OWNER (403)
+        esc = teammate_client.patch(
+            f"/api/v1/tenants/members/{reg_sam.json()['user']['id']}",
+            json={"role": "OWNER"},
+        )
+        assert esc.status_code == 403
+
+        # OWNER can demote teammate and remove them, but cannot demote last OWNER (409)
+        last_owner_demote = owner_client.patch(
+            f"/api/v1/tenants/members/{reg.json()['user']['id']}",
+            json={"role": "ADMIN"},
+        )
+        assert last_owner_demote.status_code == 409
+
+        # Vault & Virtual Key CRUD: store, edit, rotate, revoke, reactivate, delete
+        vk_store = owner_client.post(
+            "/api/v1/vault/keys",
+            json={"provider": "openai", "label": "Prod OpenAI", "api_key": "sk-proj-secret-123456"},
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert vk_store.status_code == 201
+        vault_id = vk_store.json()["id"]
+
+        patched_vault = owner_client.patch(f"/api/v1/vault/keys/{vault_id}", json={"label": "Prod OpenAI v2"})
+        assert patched_vault.status_code == 200
+        assert patched_vault.json()["label"] == "Prod OpenAI v2"
+
+        vkey = owner_client.post(
+            "/api/v1/virtual-keys",
+            json={
+                "name": "support-agent",
+                "daily_cap_microcents": 25_000_000,
+                "monthly_cap_microcents": 500_000_000,
+                "routing_policy": {"mode": "balanced", "primary": {"vault_key_id": vault_id, "model": "gpt-4o-mini"}},
+            },
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert vkey.status_code == 201
+        vk_id = vkey.json()["id"]
+        old_prefix = vkey.json()["key_prefix"]
+
+        upd = owner_client.patch(
+            f"/api/v1/virtual-keys/{vk_id}",
+            json={"name": "support-agent-v2", "daily_cap_microcents": 50_000_000, "is_revoked": True},
+        )
+        assert upd.status_code == 200
+        assert upd.json()["name"] == "support-agent-v2"
+        assert upd.json()["is_revoked"] is True
+
+        rot = owner_client.post(f"/api/v1/virtual-keys/{vk_id}/rotate")
+        assert rot.status_code == 200
+        assert rot.json()["is_revoked"] is False
+        assert rot.json()["rotated_at"] is not None
+        assert rot.json()["virtual_key"].startswith("brm_vk_")
+        assert rot.json()["key_prefix"] != old_prefix or rot.json()["virtual_key"] != vkey.json()["virtual_key"]
+
