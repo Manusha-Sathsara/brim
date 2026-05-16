@@ -43,3 +43,27 @@ export function CursorGlow() {
       rafId = window.requestAnimationFrame(tick);
     };
 
+    window.addEventListener("mousemove", onMove, { passive: true });
+    document.addEventListener("mouseleave", onLeave);
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseleave", onLeave);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={orbRef}
+      aria-hidden="true"
+      className="pointer-events-none fixed left-0 top-0 z-30 h-[480px] w-[480px] rounded-full opacity-0 transition-opacity duration-300"
+      style={{
+        background:
+          "radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0.055) 36%, rgba(6, 182, 212, 0.018) 58%, transparent 72%)",
+        filter: "blur(10px)",
+      }}
+    />
+  );
+}
