@@ -123,3 +123,42 @@ export function FluidAuraBg({ variant = "hero", className = "" }: FluidAuraBgPro
 
       // Soft energy micro-particles reacting near cursor
       for (const p of particles) {
+        if (!reduced) {
+          p.x = (p.x + p.vx + 1) % 1;
+          p.y = (p.y + p.vy + 1) % 1;
+        }
+        const px = p.x * width;
+        const py = p.y * height;
+        const near = Math.max(0, 1 - Math.hypot(p.x - smoothX, p.y - smoothY) * 3.5);
+        const alpha = (0.14 + 0.14 * Math.sin(t * 2 + p.phase) + near * 0.35) * intensity;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r + near * 1.1, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(52, 211, 153, ${Math.max(0, alpha)})`;
+        ctx.fill();
+      }
+
+      if (!reduced) {
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    };
+
+    resize();
+    window.addEventListener("resize", resize);
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
+    rafId = window.requestAnimationFrame(drawFrame);
+
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [variant]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 h-full w-full ${className}`}
+    />
+  );
+}
