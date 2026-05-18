@@ -110,3 +110,16 @@ export function FluidAuraBg({ variant = "hero", className = "" }: FluidAuraBgPro
             Math.cos(nx * 7.2 - t * 0.8 + i * 1.3) * 12 +
             pull;
           const py = baseY + wave;
+          if (x === 0) ctx.moveTo(x, py);
+          else ctx.lineTo(x, py);
+        }
+        ctx.strokeStyle =
+          i % 2 === 0
+            ? `rgba(16, 185, 129, ${(0.18 - i * 0.015) * intensity})`
+            : `rgba(52, 211, 153, ${(0.12 - i * 0.01) * intensity})`;
+        ctx.lineWidth = i === 0 ? 1.4 : 1;
+        ctx.stroke();
+      }
+
+      // Soft energy micro-particles reacting near cursor
+      for (const p of particles) {
