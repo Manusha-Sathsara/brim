@@ -71,3 +71,42 @@ export function FluidAuraBg({ variant = "hero", className = "" }: FluidAuraBgPro
           c0: `rgba(16, 185, 129, ${0.22 * intensity})`,
           c1: `rgba(5, 150, 105, ${0.07 * intensity})`,
         },
+        {
+          cx: width * (0.28 + Math.cos(t * 0.6) * 0.05) + (smoothX - 0.5) * 55,
+          cy: height * (0.62 + Math.sin(t * 0.7) * 0.05) + (smoothY - 0.5) * 55,
+          r: Math.max(width, height) * 0.32,
+          c0: `rgba(6, 182, 212, ${0.12 * intensity})`,
+          c1: `rgba(16, 185, 129, ${0.03 * intensity})`,
+        },
+        {
+          cx: smoothX * width,
+          cy: smoothY * height,
+          r: Math.max(width, height) * 0.24,
+          c0: `rgba(52, 211, 153, ${0.16 * intensity})`,
+          c1: `rgba(16, 185, 129, 0)`,
+        },
+      ];
+
+      for (const b of blobs) {
+        const g = ctx.createRadialGradient(b.cx, b.cy, 0, b.cx, b.cy, b.r);
+        g.addColorStop(0, b.c0);
+        g.addColorStop(0.55, b.c1);
+        g.addColorStop(1, "rgba(16, 185, 129, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      // ReactBits-inspired organic luminous ribbons flowing behind stage
+      const threadCount = variant === "dashboard" ? 3 : 6;
+      for (let i = 0; i < threadCount; i++) {
+        ctx.beginPath();
+        const baseY = height * (0.24 + i * (0.55 / threadCount));
+        for (let x = 0; x <= width; x += 24) {
+          const nx = x / width;
+          const distCursor = Math.hypot(nx - smoothX, baseY / height - smoothY);
+          const pull = Math.max(0, 1 - distCursor * 2.2) * (smoothY - baseY / height) * 90;
+          const wave =
+            Math.sin(nx * 4.5 + t * (1 + i * 0.14) + i) * 26 +
+            Math.cos(nx * 7.2 - t * 0.8 + i * 1.3) * 12 +
+            pull;
+          const py = baseY + wave;
