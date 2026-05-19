@@ -37,3 +37,27 @@ export function ParallaxTiltSurface({
     setTilt((prev) => ({ ...prev, rx: 0, ry: 0, hovered: false }));
   };
 
+  return (
+    <div
+      ref={ref}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      style={{
+        transform: `perspective(900px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) scale(${tilt.hovered ? 1.015 : 1})`,
+        transition: tilt.hovered ? "transform 120ms ease-out" : "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+        transformStyle: "preserve-3d",
+      }}
+      className={`relative overflow-hidden ${className}`}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
+        style={{
+          opacity: tilt.hovered ? 1 : 0,
+          background: `radial-gradient(320px circle at ${tilt.gx}% ${tilt.gy}%, ${glareColor}, transparent 65%)`,
+        }}
+      />
+      {children}
+    </div>
+  );
+}
