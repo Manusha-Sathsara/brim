@@ -163,49 +163,14 @@ function ContainmentVesselAssembly({ pointerX, pointerY }: { pointerX: number; p
   });
 
   return (
-    <Float speed={1.8} rotationIntensity={0.2} floatIntensity={0.45}>
-      <group ref={groupRef} scale={1.15}>
-        {/* Brushed titanium top & bottom containment rims */}
-        <mesh position={[0, 1.15, 0]}>
-          <torusGeometry args={[0.92, 0.11, 20, 48]} />
-          <meshStandardMaterial color="#3a3d45" metalness={0.85} roughness={0.26} />
-        </mesh>
-        <mesh position={[0, -1.15, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[1.02, 1.08, 0.24, 32]} />
-          <meshStandardMaterial color="#2c2f36" metalness={0.82} roughness={0.32} />
-        </mesh>
-
-        {/* Glass outer containment cylinder */}
-        <mesh position={[0, 0, 0]}>
-          <cylinderGeometry args={[0.92, 0.92, 2.2, 32, 1, true]} />
-          <meshPhysicalMaterial
-            color="#d1fae5"
-            transparent
-            opacity={0.16}
-            roughness={0.12}
-            metalness={0.1}
-            transmission={0.6}
-          />
-        </mesh>
-
-        {/* Emerald metered spend liquid filled to 78% of brim */}
-        <mesh position={[0, -0.22, 0]}>
-          <cylinderGeometry args={[0.82, 0.82, 1.62, 32]} />
-          <meshStandardMaterial
-            color="#10B981"
-            emissive="#059669"
-            emissiveIntensity={0.45}
-            transparent
-            opacity={0.82}
-            roughness={0.22}
-          />
-        </mesh>
-
-        {/* Precision meniscus ring sitting cleanly on top of fluid */}
-        <mesh position={[0, 0.59, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.82, 0.03, 12, 48]} />
-          <meshStandardMaterial color="#34d399" emissive="#10B981" emissiveIntensity={1.1} />
-        </mesh>
+    <Float speed={1.6} rotationIntensity={0.14} floatIntensity={0.35}>
+      <group ref={groupRef} scale={1.18}>
+        <Suspense fallback={null}>
+          <ScultaHousing />
+        </Suspense>
+        <LiquidChamber />
+        {/* Real emerald core light casting rim glow onto top & bottom machined titanium */}
+        <pointLight position={[0, 0.05, 0.2]} intensity={3.2} distance={3.5} color="#10B981" />
       </group>
     </Float>
   );
@@ -216,10 +181,10 @@ export function HeroVessel3D({ pointerX = 0, pointerY = 0 }: { pointerX?: number
 
   if (webglError) {
     return (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="h-56 w-40 rounded-2xl border border-[#10B981]/30 bg-gradient-to-b from-[#10B981]/5 to-[#10B981]/25 p-4">
-          <div className="h-full w-full rounded-xl border border-white/10 bg-[#141415]/60 flex items-end p-2">
-            <div className="h-3/4 w-full rounded-lg bg-[#10B981]/40 border-t-2 border-[#10B981]" />
+      <div className="flex h-[360px] w-full items-center justify-center sm:h-[440px]">
+        <div className="relative h-72 w-48 rounded-2xl border border-[#10B981]/35 bg-gradient-to-b from-[#23262d] via-[#141619] to-[#1e2128] p-4 shadow-[0_0_60px_rgba(16,185,129,0.2)]">
+          <div className="flex h-full w-full items-end rounded-xl border border-white/15 bg-[#0e1112]/80 p-2">
+            <div className="h-[68%] w-full rounded-lg border-t-2 border-[#6EE7B7] bg-gradient-to-t from-[#059669]/80 to-[#34D399]/55 shadow-[0_0_30px_rgba(16,185,129,0.45)]" />
           </div>
         </div>
       </div>
@@ -227,17 +192,37 @@ export function HeroVessel3D({ pointerX = 0, pointerY = 0 }: { pointerX?: number
   }
 
   return (
-    <div className="h-[340px] w-full sm:h-[420px]">
+    <div className="relative h-[360px] w-full sm:h-[450px]">
+      {/* Volumetric emerald halo behind the 3D containment cylinder */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#10B981]/22 blur-[70px]"
+      />
       <Canvas
-        camera={{ position: [0, 0.4, 4.4], fov: 42 }}
+        dpr={[1, 2]}
+        camera={{ position: [0, 0.35, 4.75], fov: 39 }}
+        gl={{ antialias: true, alpha: true }}
         onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.15;
           gl.domElement.addEventListener("webglcontextlost", () => setWebglError(true));
         }}
       >
-        <ambientLight intensity={0.7} />
-        <directionalLight position={[4, 6, 4]} intensity={1.8} color="#f8fafc" />
-        <pointLight position={[-3, -2, 3]} intensity={1.5} color="#10B981" />
-        <ContainmentVesselMesh pointerX={pointerX} pointerY={pointerY} />
+        <ambientLight intensity={0.45} />
+        <directionalLight position={[4, 6, 5]} intensity={2.4} color="#f8fafc" />
+        <directionalLight position={[-5, 2, -3]} intensity={1.2} color="#94a3b8" />
+        <pointLight position={[0, -2.2, 2.5]} intensity={2.2} color="#10B981" />
+
+        {/* Zero-network procedural HDR studio reflections so gunmetal pops offline/Docker */}
+        <Environment resolution={256}>
+          <group rotation={[-Math.PI / 4, 0, 0]}>
+            <Lightformer form="rect" intensity={2.8} color="#ffffff" scale={[6, 2, 1]} position={[3, 4, 3]} target={[0, 0, 0]} />
+            <Lightformer form="rect" intensity={1.8} color="#10B981" scale={[4, 4, 1]} position={[-4, 0, 2]} target={[0, 0, 0]} />
+            <Lightformer form="ring" intensity={1.5} color="#cbd5e1" scale={3} position={[0, 5, 0]} rotation={[Math.PI / 2, 0, 0]} />
+          </group>
+        </Environment>
+
+        <ContainmentVesselAssembly pointerX={pointerX} pointerY={pointerY} />
       </Canvas>
     </div>
   );
