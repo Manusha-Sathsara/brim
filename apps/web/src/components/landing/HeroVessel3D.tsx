@@ -1,18 +1,165 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Float } from "@react-three/drei";
-import type * as THREE from "three";
+import { Environment, Float, Lightformer, useGLTF } from "@react-three/drei";
+import * as THREE from "three";
 
-function ContainmentVesselMesh({ pointerX, pointerY }: { pointerX: number; pointerY: number }) {
+function ScultaHousing({ onReady }: { onReady?: () => void }) {
+  const gltf = useGLTF("/models/brim-vessel-housing.glb");
+
+  const cloned = useMemo(() => {
+    const root = gltf.scene.clone(true);
+    root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat) {
+          const isSeal = mat.name?.includes("seal");
+          mesh.material = new THREE.MeshStandardMaterial({
+            color: isSeal ? "#181a20" : "#3a404a",
+            metalness: isSeal ? 0.65 : 0.92,
+            roughness: isSeal ? 0.42 : 0.24,
+            envMapIntensity: 1.4,
+          });
+        }
+      }
+    });
+    onReady?.();
+    return root;
+  }, [gltf.scene, onReady]);
+
+  return <primitive object={cloned} />;
+}
+
+function LiquidChamber() {
+  const coreRef = useRef<THREE.Mesh>(null);
+  const meniscusRef = useRef<THREE.Mesh>(null);
+  const bubblesRef = useRef<THREE.Group>(null);
+
+  const bubbleSeeds = useMemo(
+    () => [
+      { x: -0.26, z: 0.22, r: 0.032, speed: 0.45, offset: 0.1 },
+      { x: 0.31, z: -0.18, r: 0.025, speed: 0.58, offset: 1.3 },
+      { x: 0.08, z: 0.34, r: 0.028, speed: 0.4, offset: 2.2 },
+      { x: -0.18, z: -0.29, r: 0.02, speed: 0.65, offset: 0.8 },
+      { x: 0.24, z: 0.2, r: 0.022, speed: 0.5, offset: 1.7 },
+    ],
+    [],
+  );
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (coreRef.current) {
+      const mat = coreRef.current.material as THREE.MeshStandardMaterial;
+      mat.emissiveIntensity = 1.45 + Math.sin(t * 2.1) * 0.25;
+    }
+    if (meniscusRef.current) {
+      meniscusRef.current.position.y = 0.26 + Math.sin(t * 1.6) * 0.015;
+    }
+    if (bubblesRef.current) {
+      bubblesRef.current.children.forEach((child, idx) => {
+        const s = bubbleSeeds[idx];
+        const cycle = ((t * s.speed + s.offset) % 1.0);
+        child.position.y = -0.85 + cycle * 1.05;
+        const fadeScale = Math.sin(cycle * Math.PI);
+        child.scale.setScalar(0.5 + fadeScale * 0.8);
+      });
+    }
+  });
+
+  return (
+    <group>
+      {/* Thick borosilicate crystal containment wall */}
+      <mesh position={[0, -0.06, 0]}>
+        <cylinderGeometry args={[0.85, 0.85, 1.84, 64, 1, true]} />
+        <meshPhysicalMaterial
+          color="#d1fae5"
+          transparent
+          opacity={0.2}
+          roughness={0.07}
+          metalness={0.05}
+          reflectivity={0.9}
+          ior={1.52}
+          clearcoat={1}
+          clearcoatRoughness={0.06}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Outer liquid emerald shell */}
+      <mesh position={[0, -0.34, 0]}>
+        <cylinderGeometry args={[0.78, 0.78, 1.2, 48]} />
+        <meshPhysicalMaterial
+          color="#059669"
+          emissive="#10B981"
+          emissiveIntensity={0.62}
+          roughness={0.14}
+          metalness={0.08}
+          transparent
+          opacity={0.86}
+        />
+      </mesh>
+
+      {/* Volumetric glowing emerald core column */}
+      <mesh ref={coreRef} position={[0, -0.36, 0]}>
+        <cylinderGeometry args={[0.42, 0.36, 1.06, 32]} />
+        <meshStandardMaterial
+          color="#6EE7B7"
+          emissive="#34D399"
+          emissiveIntensity={1.5}
+          transparent
+          opacity={0.78}
+        />
+      </mesh>
+
+      {/* Bright curved meniscus top disk & rim */}
+      <group ref={meniscusRef} position={[0, 0.26, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.78, 48]} />
+          <meshStandardMaterial
+            color="#34D399"
+            emissive="#10B981"
+            emissiveIntensity={0.95}
+            transparent
+            opacity={0.9}
+          />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.77, 0.025, 16, 64]} />
+          <meshStandardMaterial color="#A7F3D0" emissive="#34D399" emissiveIntensity={1.8} />
+        </mesh>
+      </group>
+
+      {/* Subtle recessed emerald throat halo inside top cap */}
+      <mesh position={[0, 0.92, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.65, 0.032, 16, 48]} />
+        <meshStandardMaterial color="#10B981" emissive="#34D399" emissiveIntensity={1.35} />
+      </mesh>
+
+      {/* Rising emerald energy micro-bubbles */}
+      <group ref={bubblesRef}>
+        {bubbleSeeds.map((b, idx) => (
+          <mesh key={idx} position={[b.x, -0.4, b.z]}>
+            <sphereGeometry args={[b.r, 12, 12]} />
+            <meshStandardMaterial color="#A7F3D0" emissive="#6EE7B7" emissiveIntensity={1.6} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+function ContainmentVesselAssembly({ pointerX, pointerY }: { pointerX: number; pointerY: number }) {
   const groupRef = useRef<THREE.Group>(null);
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
-    groupRef.current.rotation.y += delta * 0.28;
-    groupRef.current.rotation.x += (pointerY * 0.22 - groupRef.current.rotation.x) * 0.08;
-    groupRef.current.rotation.z += (-pointerX * 0.14 - groupRef.current.rotation.z) * 0.08;
+    groupRef.current.rotation.y += delta * 0.24;
+    groupRef.current.rotation.x += (0.14 + pointerY * 0.18 - groupRef.current.rotation.x) * 0.08;
+    groupRef.current.rotation.z += (-pointerX * 0.12 - groupRef.current.rotation.z) * 0.08;
   });
 
   return (
