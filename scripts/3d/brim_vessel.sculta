@@ -1,0 +1,26 @@
+# Brim AI Spend Containment Vessel — Mechanical Anodized Housing (Z-up meters)
+# Modeled cleanly in Sculta B-rep CAD -> zero-warning watertight manifold GLB
+
+# 1. Segmented top collar assembly: overlapping tiers union into 1 clean solid, then 8 radial slots cut
+_top_slots = [box(0.05, 0.42, 0.42) | move(0, 1.02, 1.12) | rot(0, 0, k * 45) for k in range(8)]
+_top_profile = pipe(1.12, 0.72, 0.24) | move(0, 0, 1.02) | bevel("outer_rim", 0.032, segs=2)
+_top_crown = pipe(0.98, 0.60, 0.16) | move(0, 0, 1.18) | bevel("outer_rim", 0.028, segs=2)
+_top_lip = pipe(0.88, 0.66, 0.12) | move(0, 0, 0.94) | bevel("outer_rim", 0.015, segs=1)
+
+top_cap = union([_top_profile, _top_crown, _top_lip]) | cut(_top_slots) | smooth(32) | mat("gunmetal_top", color=(0.25, 0.27, 0.32), metallic=0.88, roughness=0.25)
+
+# 2. Inner dark anodized gasket collars flush against top_cap (0.88) & bottom_cap (-1.00)
+top_seal = pipe(0.93, 0.75, 0.05) | move(0, 0, 0.854) | bevel("outer_rim", 0.01, segs=1) | smooth(30) | mat("seal_dark", color=(0.11, 0.13, 0.16), metallic=0.60, roughness=0.42)
+bottom_seal = pipe(0.93, 0.75, 0.05) | move(0, 0, -0.974) | bevel("outer_rim", 0.01, segs=1) | smooth(30) | mat("seal_dark", color=(0.11, 0.13, 0.16), metallic=0.60, roughness=0.42)
+
+# 3. Heavy beveled bottom base assembly (top at -1.00, base skirt down to -1.36)
+_bot_slots = [box(0.05, 0.42, 0.36) | move(0, 1.04, -1.16) | rot(0, 0, k * 45) for k in range(8)]
+_bot_main = pipe(1.14, 0.74, 0.24) | move(0, 0, -1.12) | bevel("outer_rim", 0.036, segs=2)
+_bot_skirt = cyl(1.18, 0.16, segs=64) | move(0, 0, -1.27) | bevel("outer_rim", 0.03, segs=2)
+_bot_dish = cyl(0.96, 0.10, segs=64) | move(0, 0, -1.05)
+
+bottom_cap = union([_bot_main, _bot_skirt, _bot_dish]) | cut(_bot_slots) | smooth(32) | mat("gunmetal_base", color=(0.20, 0.22, 0.27), metallic=0.90, roughness=0.26)
+
+# 4. 4 subtle vertical tension struts seated cleanly between bottom_cap (-1.00) and top_cap (+0.88)
+_strut = box(0.042, 0.068, 1.878) | move(0, 0.965, -0.06) | bevel("vertical", 0.01, segs=1) | smooth(25) | mat("rib_steel", color=(0.30, 0.33, 0.39), metallic=0.88, roughness=0.24)
+inst(_strut, at=[(0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)], rot=[(0, 0, 45), (0, 0, 135), (0, 0, 225), (0, 0, 315)], name="rib_strut")

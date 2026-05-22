@@ -4,6 +4,7 @@ import { ReactNode, useEffect } from "react";
 import Lenis from "lenis";
 import { ThemeProvider } from "next-themes";
 import NextTopLoader from "nextjs-toploader";
+import { CursorGlow } from "@/components/CursorGlow";
 
 export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
@@ -27,6 +28,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
       <NextTopLoader color="#10B981" height={2} showSpinner={false} />
+      <CursorGlow />
       {children}
     </ThemeProvider>
   );

@@ -23,9 +23,12 @@ import NumberFlow from "@number-flow/react";
 import { BrimLogo } from "@/components/BrimLogo";
 import CountUp from "@/components/CountUp";
 import DecryptedText from "@/components/DecryptedText";
+import { FluidAuraBg } from "@/components/FluidAuraBg";
+import { ParallaxTiltSurface } from "@/components/ParallaxTiltSurface";
 import SpotlightCard from "@/components/SpotlightCard";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import TiltedCard from "@/components/TiltedCard";
+import { AiProviderLogos } from "@/components/landing/AiProviderLogos";
 import { ScrollReadingText } from "@/components/landing/ScrollReadingText";
 
 const HeroVessel3D = dynamic(
@@ -168,26 +171,18 @@ export function LandingPage() {
         )}
       </header>
 
-      {/* Band 1: Hero (Adapts to global Dark/Light theme) with Mouse-Reactive Glow, 3D Vessel & Parallax Cards */}
+      {/* Band 1: Hero (Adapts to global Dark/Light theme) with Fluid Aura Glow, Sculta 3D Vessel & Frosted HUD Cards */}
       <section
         ref={heroRef}
         onMouseMove={handleMouseMove}
-        className="relative overflow-hidden bg-[#FAFAFA] pb-24 pt-14 text-[#171717] dark:bg-[#0E0F11] dark:text-[#EDEDED] sm:pb-32 sm:pt-20"
+        className="relative overflow-hidden bg-[#FAFAFA] pb-24 pt-14 text-[#171717] dark:bg-[#0B0C0E] dark:text-[#EDEDED] sm:pb-32 sm:pt-20"
       >
-        {/* Subtle cursor-reactive emerald + ambient light glow */}
+        <FluidAuraBg variant="hero" />
         <div
+          aria-hidden="true"
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
-            background: `radial-gradient(560px circle at ${pointer.x}% ${pointer.y}%, rgba(16, 185, 129, 0.14), transparent 65%)`,
-          }}
-        />
-        {/* Crisp monochrome architectural grid */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.12] dark:opacity-[0.18]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(128,128,128,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(128,128,128,0.18) 1px, transparent 1px)",
-            backgroundSize: "48px 48px",
+            background: `radial-gradient(600px circle at ${pointer.x}% ${pointer.y}%, rgba(16, 185, 129, 0.16), transparent 62%)`,
           }}
         />
 
@@ -234,64 +229,73 @@ export function LandingPage() {
               </a>
             </motion.div>
 
-            <p className="mt-8 font-mono-tabular text-xs text-[#85858B]">
-              Drop-in OpenAI SDK · Anthropic · Gemini · Groq · Self-hosted Ollama
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.2 }}
+            >
+              <AiProviderLogos />
+            </motion.div>
+
+            <p className="mt-5 font-mono-tabular text-xs text-[#85858B]">
+              One-line URL change across any AI SDK or local runner
             </p>
           </div>
 
-          {/* Right Hero Stage: 3D Vessel + Scroll-Parallax Layered Brim Tool Cards */}
+          {/* Right Hero Stage: Sculta 3D Vessel + Scroll-Parallax Frosted HUD Cards */}
           <div className="relative lg:col-span-6">
             <motion.div style={{ y: vesselY }} className="relative">
               <HeroVessel3D pointerX={pointer.nx} pointerY={pointer.ny} />
             </motion.div>
 
-            {/* Parallax Floating Cards */}
             <motion.div
               style={{ y: cardsY }}
               className="mt-4 grid grid-cols-1 gap-3 sm:mt-0 sm:block"
             >
-              <div className="sm:absolute sm:left-0 sm:top-4 sm:w-64">
-                <TiltedCard rotateAmplitude={8} scaleOnHover={1.03} glare={0.25} radius={12}>
-                  <div className="poly-chamfer border border-white/12 bg-[#16171A]/95 p-3.5 backdrop-blur">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-[#EDEDED]">
-                        <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-                        Brim Meter
-                      </span>
-                      <span className="font-mono-tabular text-[#A1A1A6]">support-bot</span>
-                    </div>
-                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                      <div className="h-full w-[77%] rounded-full bg-[#10B981]" />
-                    </div>
-                    <div className="mt-2 flex items-center justify-between font-mono-tabular text-xs">
-                      <span className="text-[#EDEDED]">
-                        $<CountUp to={38.4} decimals={2} duration={1.4} /> / $50.00
-                      </span>
-                      <span className="text-[#10B981]">CAP ACTIVE</span>
-                    </div>
+              <div className="sm:absolute sm:left-0 sm:top-5 sm:w-64">
+                <ParallaxTiltSurface maxTilt={6} className="rounded-xl border border-white/15 bg-[#121417]/82 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[#EDEDED]">
+                      <span className="h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_8px_#10B981]" />
+                      Brim Meter
+                    </span>
+                    <span className="font-mono-tabular text-[11px] text-[#A1A1A6]">support-bot</span>
                   </div>
-                </TiltedCard>
+                  <div className="mt-2.5 flex h-2 w-full gap-1">
+                    <div className="h-full flex-1 rounded-sm bg-[#10B981]" />
+                    <div className="h-full flex-1 rounded-sm bg-[#10B981]" />
+                    <div className="h-full flex-1 rounded-sm bg-[#10B981]/90" />
+                    <div className="h-full flex-1 rounded-sm bg-white/12" />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between font-mono-tabular text-xs">
+                    <span className="text-[#EDEDED]">
+                      $<CountUp to={38.4} decimals={2} duration={1.4} /> / $50.00
+                    </span>
+                    <span className="text-[10px] tracking-wider text-[#10B981]">LIMIT ACTIVE</span>
+                  </div>
+                </ParallaxTiltSurface>
               </div>
 
-              <div className="sm:absolute sm:right-0 sm:top-32 sm:w-72">
-                <TiltedCard rotateAmplitude={8} scaleOnHover={1.03} glare={0.25} radius={12}>
-                  <div className="poly-chamfer border border-white/12 bg-[#16171A]/95 p-3.5 backdrop-blur">
-                    <div className="flex items-center gap-2 text-xs font-medium text-[#EDEDED]">
+              <div className="sm:absolute sm:right-0 sm:top-36 sm:w-72">
+                <ParallaxTiltSurface maxTilt={6} glareColor="rgba(239, 68, 68, 0.14)" className="rounded-xl border border-white/15 bg-[#121417]/82 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+                  <div className="flex items-center justify-between text-xs font-medium text-[#EDEDED]">
+                    <span className="inline-flex items-center gap-1.5">
                       <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
-                      <span>Loop Breaker</span>
-                    </div>
-                    <p className="mt-1.5 font-mono-tabular text-xs text-[#EF4444]">
-                      <DecryptedText text="429 LOOP_DETECTED · CALL #07" animateOn="view" speed={25} />
-                    </p>
-                    <p className="mt-1 font-mono-tabular text-xs text-[#10B981]">
-                      $42.10 saved · 9 ms intercept
-                    </p>
+                      Loop Breaker
+                    </span>
+                    <span className="font-mono-tabular text-[10px] text-[#85858B]">INTERCEPTED #87</span>
                   </div>
-                </TiltedCard>
+                  <p className="mt-1.5 font-mono-tabular text-xs text-[#EF4444]">
+                    <DecryptedText text="429 LOOP_DETECTED" animateOn="view" speed={25} />
+                  </p>
+                  <p className="mt-1 font-mono-tabular text-xs text-[#10B981]">
+                    $42.10 saved · 9 ms block
+                  </p>
+                </ParallaxTiltSurface>
               </div>
 
-              <div className="sm:absolute sm:bottom-2 sm:left-8 sm:w-72">
-                <div className="poly-chamfer border border-white/12 bg-[#111214]/95 p-3.5 shadow-2xl backdrop-blur">
+              <div className="sm:absolute sm:bottom-2 sm:left-6 sm:w-72">
+                <ParallaxTiltSurface maxTilt={5} className="rounded-xl border border-white/15 bg-[#101215]/88 p-3.5 shadow-2xl backdrop-blur-md">
                   <div className="mb-1.5 flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#85858B]">
                     <span className="h-2 w-2 rounded-full bg-white/25" />
                     <span className="h-2 w-2 rounded-full bg-white/25" />
@@ -300,7 +304,7 @@ export function LandingPage() {
                   <pre className="overflow-x-auto font-mono-tabular text-[11px] leading-relaxed text-[#EDEDED]">
                     <code>{`client = OpenAI(\n  base_url="https://api.brim.dev/v1"\n)`}</code>
                   </pre>
-                </div>
+                </ParallaxTiltSurface>
               </div>
             </motion.div>
           </div>
