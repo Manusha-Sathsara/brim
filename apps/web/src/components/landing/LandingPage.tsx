@@ -304,7 +304,7 @@ export function LandingPage() {
                   <pre className="overflow-x-auto font-mono-tabular text-[11px] leading-relaxed text-[#EDEDED]">
                     <code>{`client = OpenAI(\n  base_url="https://api.brim.dev/v1"\n)`}</code>
                   </pre>
-                </div>
+                </ParallaxTiltSurface>
               </div>
             </motion.div>
           </div>
