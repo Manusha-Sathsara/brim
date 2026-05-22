@@ -281,20 +281,21 @@ export function LandingPage() {
                   <div className="flex items-center justify-between text-xs font-medium text-[#EDEDED]">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
-                      <span>Loop Breaker</span>
-                    </div>
-                    <p className="mt-1.5 font-mono-tabular text-xs text-[#EF4444]">
-                      <DecryptedText text="429 LOOP_DETECTED · CALL #07" animateOn="view" speed={25} />
-                    </p>
-                    <p className="mt-1 font-mono-tabular text-xs text-[#10B981]">
-                      $42.10 saved · 9 ms intercept
-                    </p>
+                      Loop Breaker
+                    </span>
+                    <span className="font-mono-tabular text-[10px] text-[#85858B]">INTERCEPTED #87</span>
                   </div>
-                </TiltedCard>
+                  <p className="mt-1.5 font-mono-tabular text-xs text-[#EF4444]">
+                    <DecryptedText text="429 LOOP_DETECTED" animateOn="view" speed={25} />
+                  </p>
+                  <p className="mt-1 font-mono-tabular text-xs text-[#10B981]">
+                    $42.10 saved · 9 ms block
+                  </p>
+                </ParallaxTiltSurface>
               </div>
 
-              <div className="sm:absolute sm:bottom-2 sm:left-8 sm:w-72">
-                <div className="poly-chamfer border border-white/12 bg-[#111214]/95 p-3.5 shadow-2xl backdrop-blur">
+              <div className="sm:absolute sm:bottom-2 sm:left-6 sm:w-72">
+                <ParallaxTiltSurface maxTilt={5} className="rounded-xl border border-white/15 bg-[#101215]/88 p-3.5 shadow-2xl backdrop-blur-md">
                   <div className="mb-1.5 flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#85858B]">
                     <span className="h-2 w-2 rounded-full bg-white/25" />
                     <span className="h-2 w-2 rounded-full bg-white/25" />
