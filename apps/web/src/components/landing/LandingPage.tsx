@@ -276,10 +276,10 @@ export function LandingPage() {
                 </ParallaxTiltSurface>
               </div>
 
-              <div className="sm:absolute sm:right-0 sm:top-32 sm:w-72">
-                <TiltedCard rotateAmplitude={8} scaleOnHover={1.03} glare={0.25} radius={12}>
-                  <div className="poly-chamfer border border-white/12 bg-[#16171A]/95 p-3.5 backdrop-blur">
-                    <div className="flex items-center gap-2 text-xs font-medium text-[#EDEDED]">
+              <div className="sm:absolute sm:right-0 sm:top-36 sm:w-72">
+                <ParallaxTiltSurface maxTilt={6} glareColor="rgba(239, 68, 68, 0.14)" className="rounded-xl border border-white/15 bg-[#121417]/82 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+                  <div className="flex items-center justify-between text-xs font-medium text-[#EDEDED]">
+                    <span className="inline-flex items-center gap-1.5">
                       <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
                       <span>Loop Breaker</span>
                     </div>
