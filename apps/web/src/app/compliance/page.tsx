@@ -22,3 +22,15 @@ export default function CompliancePage() {
             {
               icon: Lock,
               title: "Strict Company Data Separation",
+              desc: "Every workspace row is locked at the database engine layer so queries from one company can never read or leak data from another—even in shared clusters.",
+            },
+            {
+              icon: FileCheck2,
+              title: "Tamper-Evident Audit Chain",
+              desc: "Key creation, cap updates, role changes, and emergency kill-switches are hash-linked sequentially so security teams can verify event integrity anytime.",
+            },
+            {
+              icon: Globe,
+              title: "Regional & Private Hosting",
+              desc: "Run Brim locally with Docker Compose or deploy inside your own private VPC via BYOC mode to satisfy strict data residency policies.",
+            },
