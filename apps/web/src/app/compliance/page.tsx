@@ -34,3 +34,27 @@ export default function CompliancePage() {
               title: "Regional & Private Hosting",
               desc: "Run Brim locally with Docker Compose or deploy inside your own private VPC via BYOC mode to satisfy strict data residency policies.",
             },
+            {
+              icon: CheckCircle2,
+              title: "Role-Based Access Control",
+              desc: "Separate privileges across Owners, Admins, Finance (FinOps), Developers, and Auditors—blocking unauthorized key rotation or budget overrides.",
+            },
+          ].map((card) => {
+            const Icon = card.icon;
+            return (
+              <div
+                key={card.title}
+                className="rounded-2xl border border-black/10 bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#10B981]/40 dark:border-white/10 dark:bg-[#14161A]"
+              >
+                <Icon className="h-5 w-5 text-[#10B981]" />
+                <h2 className="mt-3 text-lg font-bold tracking-tight">{card.title}</h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#525252] dark:text-[#A1A1A6]">{card.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
