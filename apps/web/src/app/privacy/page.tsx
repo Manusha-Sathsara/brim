@@ -36,3 +36,16 @@ export default function PrivacyPage() {
             },
           ].map((sec) => (
             <section
+              key={sec.title}
+              className="rounded-2xl border border-black/10 bg-white p-6 dark:border-white/10 dark:bg-[#14161A]"
+            >
+              <h2 className="text-lg font-semibold tracking-tight">{sec.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#525252] dark:text-[#A1A1A6]">{sec.body}</p>
+            </section>
+          ))}
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
