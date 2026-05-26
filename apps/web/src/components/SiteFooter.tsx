@@ -17,3 +17,18 @@ export function SiteFooter() {
             </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 md:col-span-8">
+            <div className="space-y-2.5 text-sm">
+              <p className="font-semibold text-white">Product</p>
+              <Link href="/#playground" className="block text-[#A1A1A6] transition-colors hover:text-[#10B981]">
+                Live playground
+              </Link>
+              <Link href="/#architecture" className="block text-[#A1A1A6] transition-colors hover:text-[#10B981]">
+                How it works
+              </Link>
+              <Link href="/#pricing" className="block text-[#A1A1A6] transition-colors hover:text-[#10B981]">
+                Pricing
+              </Link>
+              <Link href="/docs" className="block text-[#A1A1A6] transition-colors hover:text-[#10B981]">
+                Quickstart docs
+              </Link>
