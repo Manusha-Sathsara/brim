@@ -99,3 +99,109 @@ export function ArchitectureCircuit() {
           </h3>
         </div>
 
+        <div className="flex flex-wrap gap-2">
+          {SCENARIOS.map((item) => {
+            const active = item.id === selected;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSelected(item.id)}
+                className={`relative rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
+                  active
+                    ? "text-[#0B0C0E] shadow-md"
+                    : "border border-white/12 bg-white/[0.03] text-[#A1A1A6] hover:border-white/25 hover:text-white"
+                }`}
+                style={active ? { backgroundColor: item.color } : undefined}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Circuit Nodes + Live Animated Traces */}
+      <div className="relative mt-7 grid grid-cols-1 gap-4 md:grid-cols-5">
+        {NODES.map((node, idx) => {
+          const Icon = node.icon;
+          const isInPath = scenario.activeNodes.includes(idx);
+          const posInPath = scenario.activeNodes.indexOf(idx);
+          const isLit = isInPath && pulseStep >= posInPath;
+
+          return (
+            <div key={node.title} className="relative flex flex-col items-center">
+              {/* Connector beam to next node on desktop */}
+              {idx < NODES.length - 1 && (
+                <div className="pointer-events-none absolute left-[calc(50%+34px)] top-7 hidden h-0.5 w-[calc(100%-68px)] bg-white/10 md:block">
+                  {scenario.activeNodes.includes(idx + 1) && (
+                    <motion.div
+                      key={`${selected}-${idx}`}
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: scenario.color }}
+                      initial={{ width: "0%" }}
+                      animate={{ width: pulseStep > posInPath ? "100%" : "0%" }}
+                      transition={{ duration: 0.35 }}
+                    />
+                  )}
+                </div>
+              )}
+
+              <motion.div
+                animate={{
+                  scale: isLit ? 1.04 : 1,
+                  borderColor: isLit ? scenario.color : "rgba(255,255,255,0.1)",
+                }}
+                transition={{ duration: 0.25 }}
+                className="relative z-10 flex w-full flex-col items-center rounded-xl border bg-[#17191E] p-4 text-center"
+                style={{
+                  boxShadow: isLit ? `0 0 24px ${scenario.color}33` : "none",
+                  opacity: isInPath ? 1 : 0.38,
+                }}
+              >
+                <div
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-black/40"
+                  style={{ color: isLit ? scenario.color : "#85858B" }}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+                <p className="mt-2.5 text-sm font-semibold text-white">{node.title}</p>
+                <p className="mt-0.5 text-[11px] text-[#A1A1A6]">{node.sub}</p>
+              </motion.div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Live Scenario Telemetry Output Bar */}
+      <div className="mt-6 flex flex-col justify-between gap-4 rounded-xl border border-white/10 bg-[#0B0C0E] p-4 sm:flex-row sm:items-center">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="rounded px-2 py-0.5 font-mono-tabular text-[11px] font-semibold text-[#0B0C0E]"
+              style={{ backgroundColor: scenario.color }}
+            >
+              {scenario.badge}
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs text-white">
+              <CheckCircle2 className="h-3.5 w-3.5" style={{ color: scenario.color }} />
+              {scenario.outcome}
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-[#A1A1A6]">{scenario.summary}</p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-4 border-t border-white/10 pt-3 font-mono-tabular text-xs sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+          <div>
+            <span className="block text-[10px] text-[#85858B]">SPEED</span>
+            <span className="text-white">{scenario.latency}</span>
+          </div>
+          <div>
+            <span className="block text-[10px] text-[#85858B]">IMPACT</span>
+            <span style={{ color: scenario.color }}>{scenario.cost}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
