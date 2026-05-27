@@ -147,3 +147,31 @@ export function SiteNavbar() {
                     onClick={() => setMobileOpen(false)}
                     className="flex h-10 flex-1 items-center justify-center rounded-lg bg-[#10B981] text-sm font-semibold text-[#0B0C0E]"
                   >
+                    Open Console ({activeUser.full_name || activeUser.email})
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href="/login"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex h-10 flex-1 items-center justify-center rounded-lg border border-black/15 text-sm font-medium dark:border-white/15"
+                    >
+                      Log in
+                    </Link>
+                    <Link
+                      href="/signup"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex h-10 flex-1 items-center justify-center rounded-lg bg-[#10B981] text-sm font-semibold text-[#0B0C0E]"
+                    >
+                      Start free
+                    </Link>
+                  </>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </header>
+  );
+}
