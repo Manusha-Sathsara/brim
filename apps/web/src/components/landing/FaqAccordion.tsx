@@ -24,3 +24,29 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
             }`}
           >
             <div
+              className={`absolute bottom-0 left-0 top-0 w-0.5 transition-all duration-300 ${
+                isOpen ? "bg-[#10B981] opacity-100" : "bg-transparent opacity-0"
+              }`}
+            />
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setOpenIdx(isOpen ? null : idx)}
+              className="flex w-full items-center justify-between gap-4 px-4 py-5 text-left"
+            >
+              <span className="text-base font-semibold tracking-tight text-[#171717] transition-colors group-hover:text-[#10B981] dark:text-[#EDEDED]">
+                {item.q}
+              </span>
+              <motion.span
+                animate={{ rotate: isOpen ? 180 : 0 }}
+                transition={{ type: "spring", stiffness: 320, damping: 26 }}
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                  isOpen
+                    ? "border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981]"
+                    : "border-black/10 text-[#737373] dark:border-white/10 dark:text-[#85858B]"
+                }`}
+              >
+                <ChevronDown className="h-4 w-4" />
+              </motion.span>
+            </button>
+
