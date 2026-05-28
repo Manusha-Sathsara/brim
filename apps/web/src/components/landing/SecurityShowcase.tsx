@@ -122,3 +122,19 @@ export function SecurityShowcase() {
                     <span className="text-xs font-medium text-[#737373] dark:text-[#85858B]">{mode.name}</span>
                   </div>
                   <div className="mt-4">
+                    <Illustration />
+                  </div>
+                  <h3 className="mt-4 text-xl font-bold tracking-tight">{mode.headline}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#525252] dark:text-[#A1A1A6]">{mode.summary}</p>
+                </div>
+                <p className="mt-5 border-t border-black/8 pt-3 font-mono-tabular text-[11px] text-[#737373] dark:border-white/10 dark:text-[#85858B]">
+                  {mode.techNote}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
