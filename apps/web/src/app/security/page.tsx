@@ -1,20 +1,25 @@
-import Link from "next/link";
-import { KeyRound, Lock, ShieldCheck } from "lucide-react";
-import { BrimLogo } from "@/components/BrimLogo";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { Check, Lock, ShieldCheck } from "lucide-react";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteNavbar } from "@/components/SiteNavbar";
+import { SECURITY_MODES } from "@/components/landing/SecurityShowcase";
 
 export default function SecurityPage() {
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#171717] dark:bg-[#0E0F11] dark:text-[#EDEDED]">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
-        <Link href="/"><BrimLogo /></Link>
-        <div className="flex items-center gap-3">
-          <ThemeToggle />
-          <Link href="/signup" className="rounded-lg bg-[#171717] px-3.5 py-1.5 text-xs font-medium text-white dark:bg-[#EDEDED] dark:text-[#0E0F11]">
-            Start free
-          </Link>
+    <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-[#171717] dark:bg-[#0B0C0E] dark:text-[#EDEDED]">
+      <SiteNavbar />
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-14 sm:px-6">
+        <div className="max-w-3xl">
+          <span className="inline-flex items-center rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-1 font-mono-tabular text-xs font-semibold uppercase tracking-widest text-[#059669] dark:text-[#34D399]">
+            Security &amp; Privacy Architecture
+          </span>
+          <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
+            Keep complete ownership of your AI keys
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-[#525252] dark:text-[#A1A1A6] sm:text-lg">
+            Whether you never share keys at all or hand out team-safe virtual keys with hard dollar limits, Brim is engineered so one customer can never read another customer&apos;s data.
+          </p>
         </div>
-      </header>
 
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
         <h1 className="text-3xl font-medium tracking-tight">Security &amp; Key Custody</h1>
