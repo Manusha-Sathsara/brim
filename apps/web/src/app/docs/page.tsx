@@ -27,10 +27,12 @@ export default function DocsPage() {
         <section className="rounded-2xl border border-black/10 bg-white p-6 dark:border-white/10 dark:bg-[#14161A]">
           <h2 className="text-xl font-bold tracking-tight">Stay online even during outages (Fail-Open SDK)</h2>
           <p className="mt-2 text-sm leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
-            Use <code className="font-mono-tabular">sdk/python/brim_client.py</code> for production resilience: transport errors and 5xx gateway faults fall back directly to upstream OpenAI after an 800 ms timeout, while intentional <code className="font-mono-tabular">429 LOOP_DETECTED</code> and <code className="font-mono-tabular">429 BUDGET_EXCEEDED</code> blocks are always respected.
+            Use <code className="font-mono-tabular">sdk/python/brim_client.py</code> when uptime matters most: network drops or 5xx faults automatically fall back to your direct AI provider after 800 ms, while deliberate <code className="font-mono-tabular">429 LOOP_DETECTED</code> and <code className="font-mono-tabular">429 BUDGET_EXCEEDED</code> safety blocks are always enforced.
           </p>
         </section>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }
