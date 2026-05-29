@@ -47,30 +47,51 @@ export default function SecurityPage() {
           })}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="poly-chamfer border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
-            <KeyRound className="h-5 w-5 text-[#10B981]" />
-            <h2 className="mt-3 text-sm font-medium">Zero-Custody Pass-Through</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
-              Send upstream credentials per call via <code className="font-mono-tabular">X-Upstream-Authorization</code>. Secrets remain strictly in volatile RAM.
-            </p>
+        <section className="mt-14 rounded-2xl border border-black/10 bg-white p-7 dark:border-white/10 dark:bg-[#14161A]">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="h-6 w-6 text-[#10B981]" />
+            <h2 className="text-2xl font-bold tracking-tight">Built-in workspace protections</h2>
           </div>
-          <div className="poly-chamfer border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
-            <Lock className="h-5 w-5 text-[#10B981]" />
-            <h2 className="mt-3 text-sm font-medium">Split Envelope Vault</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
-              Control Plane holds only the RSA-OAEP public KEK to wrap DEKs; only <code className="font-mono-tabular">proxy-gateway</code> unwraps with tenant AAD verification.
-            </p>
+          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+            {[
+              {
+                title: "Strict database company isolation",
+                plain: "Every query sets an active workspace filter directly inside PostgreSQL so no bug or API filter mistake can ever mix two companies' logs or cache entries.",
+                spec: "PostgreSQL FORCE ROW LEVEL SECURITY + 16-way tenant-hash vector partitions",
+              },
+              {
+                title: "Two-step hardware-style key locking",
+                plain: "The admin dashboard locks your provider secret using a one-way public key—even someone reading the control dashboard database cannot view your real API key.",
+                spec: "RSA-OAEP key wrapping + per-tenant AES-GCM AAD verification in proxy RAM",
+              },
+              {
+                title: "Automatic session cleanup & logout everywhere",
+                plain: "Signing out invalidates your token immediately across every browser tab and server node, not just by clearing browser storage.",
+                spec: "HttpOnly SameSite=Lax cookies + JWT JTI revocation & user-wide revocation timestamp",
+              },
+              {
+                title: "Tamper-evident security trail",
+                plain: "Every key rotation, cap update, or team role change appends a cryptographically linked log entry you can audit anytime.",
+                spec: "Hash-chained append-only audit_logs protected by SQL immutability triggers",
+              },
+            ].map((item) => (
+              <div key={item.title} className="rounded-xl border border-black/10 bg-[#FAFAFA] p-5 dark:border-white/10 dark:bg-[#0E1013]">
+                <div className="flex items-center gap-2 text-base font-bold">
+                  <Lock className="h-4 w-4 text-[#10B981]" />
+                  <span>{item.title}</span>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-[#525252] dark:text-[#A1A1A6]">{item.plain}</p>
+                <p className="mt-3 flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#737373] dark:text-[#85858B]">
+                  <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                  {item.spec}
+                </p>
+              </div>
+            ))}
           </div>
-          <div className="poly-chamfer border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
-            <ShieldCheck className="h-5 w-5 text-[#10B981]" />
-            <h2 className="mt-3 text-sm font-medium">PostgreSQL FORCE RLS</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#525252] dark:text-[#A1A1A6]">
-              16-way tenant-hash partitioned vector tables enforce row-level tenant isolation on every semantic cache and RAG query.
-            </p>
-          </div>
-        </div>
+        </section>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }
