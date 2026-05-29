@@ -21,11 +21,31 @@ export default function SecurityPage() {
           </p>
         </div>
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
-        <h1 className="text-3xl font-medium tracking-tight">Security &amp; Key Custody</h1>
-        <p className="text-sm text-[#525252] dark:text-[#A1A1A6]">
-          How Brim enforces strict LLM spending limits without exposing customer provider keys or cross-tenant telemetry.
-        </p>
+        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {SECURITY_MODES.map((mode) => {
+            const Illustration = mode.Illustration;
+            return (
+              <div
+                key={mode.name}
+                className="flex flex-col justify-between rounded-2xl border border-black/10 bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#10B981]/45 dark:border-white/10 dark:bg-[#14161A]"
+              >
+                <div>
+                  <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#059669] dark:text-[#34D399]">
+                    {mode.tag}
+                  </span>
+                  <div className="mt-4">
+                    <Illustration />
+                  </div>
+                  <h2 className="mt-4 text-xl font-bold tracking-tight">{mode.headline}</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[#525252] dark:text-[#A1A1A6]">{mode.summary}</p>
+                </div>
+                <p className="mt-5 border-t border-black/10 pt-3 font-mono-tabular text-[11px] text-[#737373] dark:border-white/10 dark:text-[#85858B]">
+                  {mode.techNote}
+                </p>
+              </div>
+            );
+          })}
+        </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="poly-chamfer border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
