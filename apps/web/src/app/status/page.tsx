@@ -40,9 +40,13 @@ export default function StatusPage() {
 
         <div className="mt-8 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#14161A]">
           {components.map((c) => (
-            <div key={c.name} className="flex items-center justify-between px-5 py-4 text-sm">
+            <div key={c.name} className="flex items-center justify-between px-6 py-4 text-sm">
               <span className="font-medium">{c.name}</span>
-              <span className={`inline-flex items-center gap-1.5 font-mono-tabular text-xs ${c.ok ? "text-[#10B981]" : "text-[#EF4444]"}`}>
+              <span
+                className={`inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold ${
+                  c.ok ? "text-[#10B981]" : "text-[#EF4444]"
+                }`}
+              >
                 {c.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
                 {c.status}
               </span>
@@ -50,6 +54,8 @@ export default function StatusPage() {
           ))}
         </div>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }
