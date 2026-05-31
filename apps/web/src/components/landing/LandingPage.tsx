@@ -9,25 +9,24 @@ import {
   Check,
   Cpu,
   Layers,
-  Lock,
-  Menu,
   Play,
   ShieldAlert,
   Sparkles,
-  X,
 } from "lucide-react";
 import { motion, useScroll, useTransform } from "motion/react";
 import NumberFlow from "@number-flow/react";
-import { BrimLogo } from "@/components/BrimLogo";
 import CountUp from "@/components/CountUp";
 import DecryptedText from "@/components/DecryptedText";
 import { FluidAuraBg } from "@/components/FluidAuraBg";
 import { ParallaxTiltSurface } from "@/components/ParallaxTiltSurface";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteNavbar } from "@/components/SiteNavbar";
 import SpotlightCard from "@/components/SpotlightCard";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import TiltedCard from "@/components/TiltedCard";
 import { AiProviderLogos } from "@/components/landing/AiProviderLogos";
+import { ArchitectureCircuit } from "@/components/landing/ArchitectureCircuit";
+import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { ScrollReadingText } from "@/components/landing/ScrollReadingText";
+import { SecurityShowcase } from "@/components/landing/SecurityShowcase";
 
 const HeroVessel3D = dynamic(
   () => import("@/components/landing/HeroVessel3D").then((m) => m.HeroVessel3D),
@@ -37,139 +36,163 @@ const HeroVessel3D = dynamic(
 type CodeLang = "Python" | "TypeScript" | "curl";
 
 const PLAYGROUND_SNIPPETS: Record<CodeLang, string> = {
-  Python: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="https://api.brim.dev/v1",\n    api_key="brm_vk_prod_94a8",\n)`,
-  TypeScript: `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "https://api.brim.dev/v1",\n  apiKey: "brm_vk_prod_94a8",\n});`,
-  curl: `curl https://api.brim.dev/v1/chat/completions \\\n  -H "Authorization: Bearer brm_vk_prod_94a8" \\\n  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello"}]}'`,
+  Python: `from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://api.brim.dev/v1",
+    api_key="brm_vk_support_prod",
+)
+
+resp = client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[{"role": "user", "content": "Summarize ticket #419"}],
+)`,
+  TypeScript: `import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://api.brim.dev/v1",
+  apiKey: "brm_vk_support_prod",
+});
+
+const resp = await client.chat.completions.create({
+  model: "gpt-4o-mini",
+  messages: [{ role: "user", content: "Summarize ticket #419" }],
+});`,
+  curl: `curl https://api.brim.dev/v1/chat/completions \\
+  -H "Authorization: Bearer brm_vk_support_prod" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Summarize ticket #419"}]}'`,
 };
 
 const FAQ_ITEMS = [
   {
-    q: "How much latency does Brim add to streaming responses?",
-    a: "Under 12 ms at P95. Redis Lua spend checks and sliding-window loop detection run before the request leaves the edge, and SSE chunks pass directly to the client with zero buffering.",
+    q: "Does OpenAI or Anthropic allow routing requests through Brim?",
+    a: "Yes. Brim acts strictly as your workspace's private spending limiter, cache, and usage meter—forwarding requests to your own provider keys or endpoints over standard HTTPS.",
   },
   {
-    q: "Do we have to give Brim our raw OpenAI or Anthropic master keys?",
-    a: "No. Choose Zero-Custody Pass-Through and Brim never stores your upstream secret at all—only the hashed virtual policy key. Or choose Envelope Vault where keys unwrap strictly inside proxy RAM.",
+    q: "Does Brim have to store my real OpenAI or Anthropic API key?",
+    a: "Not unless you want it to. Pick Keep Your Own Key mode to send credentials purely in memory per request, or Double-Locked Vault mode to issue revocable team keys.",
   },
   {
-    q: "What happens if Brim itself goes down?",
-    a: "Brim's lightweight fail-open SDK routes directly to your upstream AI provider after an 800 ms connect timeout on 5xx/network errors—never on intentional 429 budget or loop blocks.",
+    q: "How does Brim stop runaway agent loops so fast?",
+    a: "Brim spots identical back-to-back calls within seconds. On repeated identical bursts, the request is stopped instantly at the edge before your provider charges another dollar.",
   },
   {
-    q: "Can we self-host inside our own AWS, Azure, or Kubernetes VPC?",
-    a: "Yes. Run the Brim proxy container in BYOC mode inside your private network; only anonymous token metadata hashes leave for dashboard rollups.",
+    q: "What happens if Brim ever goes offline during traffic?",
+    a: "Our thin open-source SDK falls back directly to your primary AI provider after 800 ms on network errors, while strictly obeying deliberate budget-exceeded and loop-stop blocks.",
+  },
+];
+
+const ARCHITECTURE_PILLARS = [
+  {
+    icon: Activity,
+    accent: "#10B981",
+    spotlight: "rgba(16, 185, 129, 0.22)",
+    title: "Exact Real-Time Spend Caps",
+    desc: "Brim checks remaining daily and monthly budget before any AI prompt runs, settling exact token costs down to fractions of a cent as responses stream back.",
+    tags: ["Zero overspend", "Daily + Monthly caps", "One-click kill switch"],
   },
   {
-    q: "How does semantic caching avoid mixing data across customers?",
-    a: "Every vector lookup executes inside a tenant-hash partitioned pgvector table gated by PostgreSQL FORCE ROW LEVEL SECURITY and explicit virtual-key/temperature/tool isolation.",
+    icon: Cpu,
+    accent: "#10B981",
+    spotlight: "rgba(16, 185, 129, 0.22)",
+    title: "Instant Repeat-Answer Cache",
+    desc: "Similar or identical questions get answered directly from your company's private memory in under 20 ms—cutting duplicate AI bills to $0.00.",
+    tags: ["< 20 ms reply", "Private per workspace", "$0 duplicate cost"],
+  },
+  {
+    icon: Layers,
+    accent: "#10B981",
+    spotlight: "rgba(16, 185, 129, 0.22)",
+    title: "Automatic Provider Failover",
+    desc: "When OpenAI rate-limits or goes slow, Brim seamlessly reroutes traffic onto your backup Gemini, Groq, or self-hosted Ollama target without downtime.",
+    tags: ["Zero user errors", "Custom backup chains", "Health-aware routing"],
+  },
+  {
+    icon: Sparkles,
+    accent: "#06B6D4",
+    spotlight: "rgba(6, 182, 212, 0.22)",
+    title: "Grounded Spike Investigator",
+    desc: "Matches sudden traffic spikes with recent code deploys and workspace logs—always citing exact timestamps and telemetry lines with zero guesswork.",
+    tags: ["Verified quotes", "Zero hallucinations", "PR deploy correlation"],
   },
 ];
 
 export function LandingPage() {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [pointer, setPointer] = useState({ x: 50, y: 50, nx: 0, ny: 0 });
+  const heroRef = useRef<HTMLElement>(null);
+  const [pointer, setPointer] = useState({ x: 52, y: 42, nx: 0, ny: 0 });
   const [lang, setLang] = useState<CodeLang>("Python");
   const [simCount, setSimCount] = useState(0);
+  const [savedUsd, setSavedUsd] = useState(0);
   const [annual, setAnnual] = useState(true);
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
   });
-  const vesselY = useTransform(heroScroll, [0, 1], [0, 64]);
-  const cardsY = useTransform(heroScroll, [0, 1], [0, -48]);
-  const bentoLeftY = useTransform(heroScroll, [0, 1], [0, -24]);
-  const bentoRightY = useTransform(heroScroll, [0, 1], [0, 24]);
+  const vesselY = useTransform(heroScroll, [0, 1], [0, -48]);
+  const cardsY = useTransform(heroScroll, [0, 1], [0, -90]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const px = ((e.clientX - rect.left) / rect.width) * 100;
-    const py = ((e.clientY - rect.top) / rect.height) * 100;
-    setPointer({
-      x: px,
-      y: py,
-      nx: (px - 50) / 50,
-      ny: (py - 50) / 50,
-    });
+    const x = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 100;
+    const y = ((e.clientY - rect.top) / Math.max(rect.height, 1)) * 100;
+    const nx = (x - 50) / 50;
+    const ny = (y - 50) / 50;
+    setPointer({ x, y, nx, ny });
   };
 
   const runLoopSimulation = () => {
-    setSimCount((prev) => (prev >= 7 ? 1 : prev + 1));
+    if (simCount >= 7) {
+      setSimCount(0);
+      setSavedUsd(0);
+      return;
+    }
+    const next = simCount + 1;
+    setSimCount(next);
+    if (next >= 7) {
+      setSavedUsd(42.1);
+    }
   };
 
-  const savedUsd = simCount >= 7 ? 42.1 : Number((simCount * 0.42).toFixed(2));
+  const tiers = [
+    {
+      name: "Starter",
+      price: "$0",
+      period: "forever",
+      summary: "Perfect for side projects, hackathons, and local Docker Compose runs.",
+      features: ["100k metered requests / mo", "Zero-storage & Vault keys", "Loop Breaker + Daily caps", "Local Docker Compose"],
+      cta: "Start free",
+      href: "/signup",
+      featured: false,
+    },
+    {
+      name: "Growth",
+      price: annual ? "$39" : "$49",
+      period: "/ month",
+      summary: "Built for fast-moving AI product teams keeping production spend predictable.",
+      features: ["10M metered requests / mo", "Instant repeat-answer cache", "Unlimited workspaces + Team RBAC", "Spike Investigator + CI Gate"],
+      cta: "Start 14-day trial",
+      href: "/signup?plan=growth",
+      featured: true,
+    },
+    {
+      name: "Enterprise",
+      price: "Custom",
+      period: "dedicated SLA",
+      summary: "Self-hosted inside your cloud VPC with dedicated audit guarantees.",
+      features: ["Unlimited proxy volume", "Private cloud / VPC runner", "Custom SSO / SAML & roles", "Dedicated telemetry cluster"],
+      cta: "Contact sales",
+      href: "/compliance",
+      featured: false,
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#171717] dark:bg-[#0E0F11] dark:text-[#EDEDED]">
-      {/* Responsive Navbar */}
-      <header className="sticky top-0 z-40 border-b border-black/10 bg-[#FAFAFA]/85 backdrop-blur-md dark:border-white/10 dark:bg-[#0E0F11]/85">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="text-current">
-            <BrimLogo />
-          </Link>
+    <div className="min-h-screen bg-[#0B0C0E] text-[#EDEDED]">
+      <SiteNavbar />
 
-          <nav className="hidden items-center gap-7 text-sm text-[#525252] dark:text-[#A1A1A6] md:flex">
-            <a href="#playground" className="transition-colors hover:text-current">How it works</a>
-            <a href="#architecture" className="transition-colors hover:text-current">Architecture</a>
-            <a href="#security" className="transition-colors hover:text-current">Security</a>
-            <a href="#pricing" className="transition-colors hover:text-current">Pricing</a>
-            <a href="#faq" className="transition-colors hover:text-current">FAQ</a>
-          </nav>
-
-          <div className="hidden items-center gap-3 md:flex">
-            <ThemeToggle />
-            <Link href="/login" className="px-3 py-1.5 text-sm text-[#525252] transition-colors hover:text-current dark:text-[#A1A1A6]">
-              Log in
-            </Link>
-            <Link
-              href="/signup"
-              className="rounded-lg bg-[#171717] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-black dark:bg-[#EDEDED] dark:text-[#0E0F11] dark:hover:bg-white"
-            >
-              Start free
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-2 md:hidden">
-            <ThemeToggle />
-            <button
-              type="button"
-              aria-label="Toggle menu"
-              onClick={() => setMobileOpen((o) => !o)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-black/15 text-current dark:border-white/10"
-            >
-              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-
-        {mobileOpen && (
-          <div
-            data-testid="mobile-nav-drawer"
-            className="border-t border-black/10 bg-[#FAFAFA] px-4 py-4 dark:border-white/10 dark:bg-[#0E0F11] md:hidden"
-          >
-            <div className="flex flex-col gap-3 text-sm text-[#525252] dark:text-[#A1A1A6]">
-              <a href="#playground" onClick={() => setMobileOpen(false)}>How it works</a>
-              <a href="#architecture" onClick={() => setMobileOpen(false)}>Architecture</a>
-              <a href="#security" onClick={() => setMobileOpen(false)}>Security</a>
-              <a href="#pricing" onClick={() => setMobileOpen(false)}>Pricing</a>
-              <a href="#faq" onClick={() => setMobileOpen(false)}>FAQ</a>
-              <div className="mt-2 flex items-center gap-3 border-t border-black/10 pt-3 dark:border-white/10">
-                <Link href="/login" className="text-sm text-current">Log in</Link>
-                <Link
-                  href="/signup"
-                  className="ml-auto rounded-lg bg-[#171717] px-4 py-2 text-sm font-medium text-white dark:bg-[#EDEDED] dark:text-[#0E0F11]"
-                >
-                  Start free
-                </Link>
-              </div>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Band 1: Hero (Adapts to global Dark/Light theme) with Fluid Aura Glow, Sculta 3D Vessel & Frosted HUD Cards */}
+      {/* Band 1: Hero (Dark/Light aware) with Fluid Aura Glow, Sculta 3D Vessel, AI Logos & Parallax HUD Cards */}
       <section
         ref={heroRef}
         onMouseMove={handleMouseMove}
@@ -185,13 +208,12 @@ export function LandingPage() {
         />
 
         <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12">
-          {/* Left Hero Typography — NO pill above headline */}
           <div className="lg:col-span-6">
             <motion.h1
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="text-4xl font-medium tracking-[-0.03em] text-current sm:text-6xl lg:text-[64px] lg:leading-[1.04]"
+              className="text-4xl font-bold tracking-[-0.03em] text-current sm:text-6xl lg:text-[64px] lg:leading-[1.03]"
             >
               Hard spending limits for production AI
             </motion.h1>
@@ -202,7 +224,7 @@ export function LandingPage() {
               transition={{ duration: 0.6, delay: 0.08 }}
               className="mt-5 max-w-xl text-base leading-relaxed text-[#525252] dark:text-[#A1A1A6] sm:text-lg"
             >
-              Enforce strict per-key dollar caps, cut duplicate prompts with CPU semantic caching, and kill runaway agent loops at the API edge before your bill spikes.
+              Set hard dollar caps on every API key, eliminate repeat AI calls automatically, and kill runaway agent loops before your cloud bill spikes.
             </motion.p>
 
             <motion.div
@@ -213,7 +235,7 @@ export function LandingPage() {
             >
               <Link
                 href="/signup"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#171717] px-5 text-sm font-medium text-white transition-colors hover:bg-black dark:bg-[#EDEDED] dark:text-[#0E0F11] dark:hover:bg-white"
+                className="group inline-flex h-11 items-center gap-2 rounded-lg bg-[#171717] px-5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:shadow-[0_10px_28px_rgba(16,185,129,0.22)] active:scale-[0.98] dark:bg-[#10B981] dark:text-[#0B0C0E] dark:hover:bg-[#34D399]"
               >
                 Start free
                 <ArrowRight className="h-4 w-4 stroke-[1.75]" />
