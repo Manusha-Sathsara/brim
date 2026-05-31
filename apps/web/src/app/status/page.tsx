@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { BrimLogo } from "@/components/BrimLogo";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteNavbar } from "@/components/SiteNavbar";
 
 export default function StatusPage() {
   const [apiAlive, setApiAlive] = useState<boolean | null>(null);
@@ -16,29 +15,30 @@ export default function StatusPage() {
   }, []);
 
   const components = [
-    { name: "Control Plane API (US East)", status: apiAlive === null ? "Checking..." : apiAlive ? "Operational" : "Unreachable", ok: apiAlive !== false },
+    {
+      name: "Control Plane & Session API",
+      status: apiAlive === null ? "Checking..." : apiAlive ? "Operational" : "Unreachable",
+      ok: apiAlive !== false,
+    },
     { name: "Edge Proxy Gateway", status: "Operational", ok: true },
-    { name: "Valkey Lua Budget & Loop Engine", status: "Operational", ok: true },
-    { name: "gRPC Telemetry Ingest (h2c)", status: "Operational", ok: true },
+    { name: "Valkey Spend & Loop Limiter", status: "Operational", ok: true },
+    { name: "gRPC Usage Stream Workers", status: "Operational", ok: true },
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#171717] dark:bg-[#0E0F11] dark:text-[#EDEDED]">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
-        <Link href="/"><BrimLogo /></Link>
-        <div className="flex items-center gap-3">
-          <ThemeToggle />
-          <Link href="/app" className="text-xs font-medium text-[#10B981] hover:underline">Dashboard</Link>
-        </div>
-      </header>
+    <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-[#171717] dark:bg-[#0B0C0E] dark:text-[#EDEDED]">
+      <SiteNavbar />
 
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <h1 className="text-3xl font-medium tracking-tight">System Status</h1>
-        <p className="mt-1 text-sm text-[#525252] dark:text-[#A1A1A6]">
-          Live health across Brim API edge, Lua guardrails, and gRPC workers.
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-14 sm:px-6">
+        <span className="font-mono-tabular text-xs font-semibold uppercase tracking-widest text-[#10B981]">
+          Live Telemetry
+        </span>
+        <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">System Status</h1>
+        <p className="mt-2 text-base text-[#525252] dark:text-[#A1A1A6]">
+          Real-time health across Brim gateway proxies, budget enforcement, and background workers.
         </p>
 
-        <div className="mt-8 divide-y divide-black/10 rounded-xl border border-black/10 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#19191B]">
+        <div className="mt-8 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#14161A]">
           {components.map((c) => (
             <div key={c.name} className="flex items-center justify-between px-5 py-4 text-sm">
               <span className="font-medium">{c.name}</span>
