@@ -238,13 +238,13 @@ export function LandingPage() {
                 className="group inline-flex h-11 items-center gap-2 rounded-lg bg-[#171717] px-5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:shadow-[0_10px_28px_rgba(16,185,129,0.22)] active:scale-[0.98] dark:bg-[#10B981] dark:text-[#0B0C0E] dark:hover:bg-[#34D399]"
               >
                 Start free
-                <ArrowRight className="h-4 w-4 stroke-[1.75]" />
+                <ArrowRight className="h-4 w-4 stroke-[2] transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
               <a
                 href="#playground"
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-black/15 bg-black/[0.03] px-5 text-sm font-medium text-current transition-colors hover:border-black/30 dark:border-white/15 dark:bg-white/[0.04] dark:hover:border-white/30"
+                className="group inline-flex h-11 items-center gap-2 rounded-lg border border-black/15 bg-black/[0.03] px-5 text-sm font-medium text-current transition-all duration-200 hover:-translate-y-0.5 hover:border-[#10B981]/50 hover:bg-[#10B981]/[0.06] dark:border-white/15 dark:bg-white/[0.04]"
               >
-                <Play className="h-3.5 w-3.5 stroke-[1.75] text-[#10B981]" />
+                <Play className="h-3.5 w-3.5 stroke-[2] text-[#10B981] transition-transform duration-200 group-hover:scale-110" />
                 View live demo
               </a>
             </motion.div>
@@ -258,11 +258,10 @@ export function LandingPage() {
             </motion.div>
 
             <p className="mt-5 font-mono-tabular text-xs text-[#85858B]">
-              One-line URL change across any AI SDK or local runner
+              One-line base URL change across any AI SDK or local model runner
             </p>
           </div>
 
-          {/* Right Hero Stage: Sculta 3D Vessel + Scroll-Parallax Frosted HUD Cards */}
           <div className="relative lg:col-span-6">
             <motion.div style={{ y: vesselY }} className="relative">
               <HeroVessel3D pointerX={pointer.nx} pointerY={pointer.ny} />
@@ -273,7 +272,10 @@ export function LandingPage() {
               className="mt-4 grid grid-cols-1 gap-3 sm:mt-0 sm:block"
             >
               <div className="sm:absolute sm:left-0 sm:top-5 sm:w-64">
-                <ParallaxTiltSurface maxTilt={6} className="rounded-xl border border-white/15 bg-[#121417]/82 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+                <ParallaxTiltSurface
+                  maxTilt={6}
+                  className="rounded-xl border border-white/15 bg-[#121417]/84 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
+                >
                   <div className="flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-1.5 font-medium text-[#EDEDED]">
                       <span className="h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_8px_#10B981]" />
@@ -297,7 +299,11 @@ export function LandingPage() {
               </div>
 
               <div className="sm:absolute sm:right-0 sm:top-36 sm:w-72">
-                <ParallaxTiltSurface maxTilt={6} glareColor="rgba(239, 68, 68, 0.14)" className="rounded-xl border border-white/15 bg-[#121417]/82 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+                <ParallaxTiltSurface
+                  maxTilt={6}
+                  glareColor="rgba(239, 68, 68, 0.14)"
+                  className="rounded-xl border border-white/15 bg-[#121417]/84 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
+                >
                   <div className="flex items-center justify-between text-xs font-medium text-[#EDEDED]">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
@@ -315,7 +321,10 @@ export function LandingPage() {
               </div>
 
               <div className="sm:absolute sm:bottom-2 sm:left-6 sm:w-72">
-                <ParallaxTiltSurface maxTilt={5} className="rounded-xl border border-white/15 bg-[#101215]/88 p-3.5 shadow-2xl backdrop-blur-md">
+                <ParallaxTiltSurface
+                  maxTilt={5}
+                  className="rounded-xl border border-white/15 bg-[#101215]/90 p-3.5 shadow-2xl backdrop-blur-md"
+                >
                   <div className="mb-1.5 flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#85858B]">
                     <span className="h-2 w-2 rounded-full bg-white/25" />
                     <span className="h-2 w-2 rounded-full bg-white/25" />
