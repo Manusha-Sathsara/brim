@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { motion } from "motion/react";
 import { BrimLogo } from "@/components/BrimLogo";
+import { FluidAuraBg } from "@/components/FluidAuraBg";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { fetchMe, registerUser } from "@/lib/brimApi";
 
