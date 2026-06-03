@@ -10,11 +10,15 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  RefreshCw,
   Sparkles,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { BrimLogo } from "@/components/BrimLogo";
+import { FluidAuraBg } from "@/components/FluidAuraBg";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useBrimSession } from "@/components/app/SessionContext";
 
@@ -24,16 +28,17 @@ const NAV_ITEMS = [
   { href: "/app/logs", label: "Live Traffic", icon: Activity },
   { href: "/app/investigate", label: "Spike Assistant", icon: Sparkles },
   { href: "/app/team", label: "Company & Team", icon: Users },
+  { href: "/app/profile", label: "Profile & Security", icon: UserCog },
 ];
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, companies, activeCompany, loading, selectCompany, logout } = useBrimSession();
+  const { user, companies, activeCompany, role, loading, error, refresh, selectCompany, logout } = useBrimSession();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-[#525252] dark:bg-[#141415] dark:text-[#A1A1A6]">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-[#525252] dark:bg-[#0E0F12] dark:text-[#A1A1A6]">
         <span className="font-mono-tabular text-xs">Loading workspace...</span>
       </div>
     );
@@ -43,44 +48,54 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     return null;
   }
 
+  const currentNav = NAV_ITEMS.find((n) => n.href === pathname) ?? NAV_ITEMS[0];
+  const displayName = user.full_name?.trim() || user.email.split("@")[0] || "Member";
+  const initials = displayName
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   const sidebarBody = (
     <div className="flex h-full flex-col justify-between p-4">
       <div>
         <div className="flex items-center justify-between pb-4">
-          <Link href="/" className="text-[#171717] dark:text-[#EDEDED]">
+          <Link href="/" className="text-[#171717] transition-transform hover:scale-[1.02] dark:text-[#EDEDED]">
             <BrimLogo />
           </Link>
+          <span className="rounded-full bg-[#10B981]/15 px-2 py-0.5 font-mono-tabular text-[10px] font-semibold text-[#10B981]">
+            LIVE
+          </span>
         </div>
 
         {/* Company Switcher */}
-        <div className="mb-5">
-          <label htmlFor="company-switcher" className="mb-1.5 block text-[11px] font-medium text-[#737373] dark:text-[#85858B]">
-            Company
+        <div className="mb-5 rounded-xl border border-black/8 bg-white/70 p-2.5 dark:border-white/10 dark:bg-[#16181D]">
+          <label htmlFor="company-switcher" className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#85858B]">
+            Active Workspace
           </label>
-          <div className="relative">
-            <select
-              id="company-switcher"
-              value={activeCompany?.id || ""}
-              onChange={(e) => void selectCompany(e.target.value)}
-              className="h-9 w-full rounded-lg border border-black/10 bg-white px-2.5 text-xs font-medium text-[#171717] outline-none focus:border-[#10B981] dark:border-white/10 dark:bg-[#19191B] dark:text-[#EDEDED]"
-            >
-              {companies.length === 0 ? (
-                <option value="">No company yet</option>
-              ) : (
-                companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
+          <select
+            id="company-switcher"
+            value={activeCompany?.id || ""}
+            onChange={(e) => void selectCompany(e.target.value)}
+            className="h-8 w-full rounded-lg border border-black/10 bg-white px-2 text-xs font-medium text-[#171717] outline-none transition-colors focus:border-[#10B981] dark:border-white/10 dark:bg-[#0E1013] dark:text-[#EDEDED]"
+          >
+            {companies.length === 0 ? (
+              <option value="">No company yet</option>
+            ) : (
+              companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))
+            )}
+          </select>
           <Link
             href="/onboarding"
-            className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-[#10B981] hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-[#059669] hover:underline dark:text-[#34D399]"
           >
             <Building2 className="h-3 w-3" />
-            New company setup
+            New company workspace
           </Link>
         </div>
 
@@ -93,7 +108,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors ${
+                className={`group relative flex h-9.5 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${
                   active
                     ? "bg-black/[0.06] font-medium text-[#171717] dark:bg-white/[0.08] dark:text-[#EDEDED]"
                     : "text-[#525252] hover:bg-black/[0.03] hover:text-[#171717] dark:text-[#A1A1A6] dark:hover:bg-white/[0.04] dark:hover:text-[#EDEDED]"
