@@ -106,3 +106,76 @@ export default function ProfilePage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-sm outline-none focus:border-[#10B981] dark:border-white/10 dark:bg-[#0D0E11]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="h-10 rounded-lg bg-[#10B981] px-4 text-xs font-semibold text-[#0B0C0E] transition-all hover:bg-[#34D399] disabled:opacity-50"
+            >
+              Save Profile
+            </button>
+          </form>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white/90 p-6 backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/90">
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-[#10B981]" />
+            <h2 className="text-base font-semibold">Password &amp; Active Devices</h2>
+          </div>
+          <form onSubmit={handleChangePassword} className="mt-4 space-y-4">
+            <div>
+              <label htmlFor="cur-pw" className="block text-xs font-medium text-[#525252] dark:text-[#A1A1A6]">
+                Current Password
+              </label>
+              <input
+                id="cur-pw"
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-sm outline-none focus:border-[#10B981] dark:border-white/10 dark:bg-[#0D0E11]"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-pw" className="block text-xs font-medium text-[#525252] dark:text-[#A1A1A6]">
+                New Password (8+ characters)
+              </label>
+              <input
+                id="new-pw"
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-sm outline-none focus:border-[#10B981] dark:border-white/10 dark:bg-[#0D0E11]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="h-10 rounded-lg border border-black/15 bg-black/[0.04] px-4 text-xs font-semibold transition-colors hover:border-[#10B981]/50 dark:border-white/15 dark:bg-white/[0.05] disabled:opacity-50"
+            >
+              Update Password
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-black/10 pt-5 dark:border-white/10">
+            <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">
+              Immediately revoke cookies and API sessions across all browsers and open tabs.
+            </p>
+            <button
+              type="button"
+              onClick={() => void logoutAll()}
+              className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-xs font-semibold text-[#EF4444] transition-colors hover:bg-[#EF4444]/20"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out all devices
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
