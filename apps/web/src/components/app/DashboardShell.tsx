@@ -110,8 +110,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 onClick={() => setMobileOpen(false)}
                 className={`group relative flex h-9.5 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${
                   active
-                    ? "bg-black/[0.06] font-medium text-[#171717] dark:bg-white/[0.08] dark:text-[#EDEDED]"
-                    : "text-[#525252] hover:bg-black/[0.03] hover:text-[#171717] dark:text-[#A1A1A6] dark:hover:bg-white/[0.04] dark:hover:text-[#EDEDED]"
+                    ? "font-semibold text-[#171717] dark:text-white"
+                    : "text-[#525252] hover:bg-black/[0.03] hover:text-[#171717] dark:text-[#A1A1A6] dark:hover:bg-white/[0.04] dark:hover:text-white"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0 stroke-[1.5]" />
