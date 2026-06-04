@@ -13,8 +13,9 @@ import {
   fetchUsageSummary,
   listVaultKeys,
   listVirtualKeys,
-  revokeVirtualKey,
+  rotateVirtualKey,
   storeVaultKey,
+  updateVirtualKey,
   UsageEventItem,
   UsageSummaryRow,
   VaultKeySummary,
@@ -34,10 +35,15 @@ export default function KeysPage() {
   const [provider, setProvider] = useState("openai");
   const [label, setLabel] = useState("openai-primary");
   const [apiKey, setApiKey] = useState("");
+  const [customBaseUrl, setCustomBaseUrl] = useState("");
 
+  const [selectedVaultId, setSelectedVaultId] = useState("");
   const [vkName, setVkName] = useState("support-bot-prod");
+  const [modelName, setModelName] = useState("gpt-4o-mini");
   const [dailyCapUsd, setDailyCapUsd] = useState("50");
+  const [monthlyCapUsd, setMonthlyCapUsd] = useState("1000");
   const [loopMax, setLoopMax] = useState("6");
+  const [semanticCache, setSemanticCache] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,13 +57,16 @@ export default function KeysPage() {
         fetchUsageSummary(null, "virtual_key"),
       ]);
       setVaultKeys(vaults);
+      if (vaults.length > 0 && !vaults.some((v) => v.id === selectedVaultId)) {
+        setSelectedVaultId(vaults[0].id);
+      }
       setVirtualKeys(vks);
       setEvents(evs.events);
       setSummary(sum.rollups);
     } catch {
-      // ignore initial error if zero custody
+      // ignore if workspace is ZERO_CUSTODY without vault
     }
-  }, [activeTenantId]);
+  }, [activeTenantId, selectedVaultId]);
 
   useEffect(() => {
     void loadAll();
