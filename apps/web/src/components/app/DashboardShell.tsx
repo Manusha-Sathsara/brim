@@ -114,7 +114,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     : "text-[#525252] hover:bg-black/[0.03] hover:text-[#171717] dark:text-[#A1A1A6] dark:hover:bg-white/[0.04] dark:hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0 stroke-[1.5]" />
+                {active && (
+                  <motion.span
+                    layoutId="dash-nav-active"
+                    transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                    className="absolute inset-0 -z-10 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10"
+                  />
+                )}
+                <Icon className={`h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-105 ${active ? "text-[#10B981]" : ""}`} />
                 <span>{item.label}</span>
               </Link>
             );
@@ -122,27 +129,20 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </nav>
       </div>
 
-      <div className="space-y-3 border-t border-black/10 pt-3 dark:border-white/10">
-        <div className="flex items-center justify-between">
-          <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-[#525252] hover:text-[#EF4444] dark:text-[#A1A1A6]"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Log out
-          </button>
-        </div>
-        <div className="truncate font-mono-tabular text-[11px] text-[#737373] dark:text-[#85858B]">
-          {user.email}
-        </div>
+      <div className="rounded-xl border border-black/8 bg-white/60 p-3 text-xs dark:border-white/10 dark:bg-[#16181D]/80">
+        <p className="font-medium text-[#171717] dark:text-white">{activeCompany?.name || "Personal Account"}</p>
+        <p className="mt-0.5 font-mono-tabular text-[11px] text-[#737373] dark:text-[#85858B]">
+          Role: {role || activeCompany?.role || "MEMBER"}
+        </p>
       </div>
     </div>
   );
 
   return (
-    <div className="flex min-h-screen bg-[#FAFAFA] text-[#171717] dark:bg-[#141415] dark:text-[#EDEDED]">
+    <div className="relative flex min-h-screen overflow-hidden bg-[#FAFAFA] text-[#171717] dark:bg-[#0D0E11] dark:text-[#EDEDED]">
+      {/* Subtle cohesive ambient emerald backdrop across workspace */}
+      <FluidAuraBg variant="dashboard" className="opacity-45 dark:opacity-65" />
+
       {/* Desktop 240px Sidebar */}
       <aside className="hidden w-60 shrink-0 border-r border-black/10 bg-[#F4F4F5] dark:border-white/10 dark:bg-[#0F0F10] lg:block">
         <div className="sticky top-0 h-screen">{sidebarBody}</div>
