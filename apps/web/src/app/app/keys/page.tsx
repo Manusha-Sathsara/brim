@@ -78,8 +78,14 @@ export default function KeysPage() {
     setBusy(true);
     setError(null);
     try {
-      await storeVaultKey(null, { provider, label: label.trim(), api_key: apiKey.trim() });
+      await storeVaultKey(null, {
+        provider,
+        label: label.trim(),
+        api_key: apiKey.trim(),
+        custom_base_url: customBaseUrl.trim() || undefined,
+      });
       setApiKey("");
+      setCustomBaseUrl("");
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to store vault key");
