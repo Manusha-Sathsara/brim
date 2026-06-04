@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { BrimMeter } from "@/components/BrimMeter";
 import { QuickstartCard } from "@/components/QuickstartCard";
 import { useBrimSession } from "@/components/app/SessionContext";
 import {
   createVirtualKey,
+  deleteVaultKey,
+  deleteVirtualKey,
   fetchUsageEvents,
   fetchUsageSummary,
   listVaultKeys,
