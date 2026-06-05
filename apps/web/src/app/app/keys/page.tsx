@@ -94,9 +94,20 @@ export default function KeysPage() {
     }
   };
 
+  const handleDeleteVault = async (keyId: string) => {
+    setError(null);
+    try {
+      await deleteVaultKey(keyId);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to remove provider key");
+    }
+  };
+
   const handleMintVk = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (vaultKeys.length === 0) return;
+    const vaultId = selectedVaultId || vaultKeys[0]?.id;
+    if (!vaultId) return;
     setBusy(true);
     setError(null);
     try {
