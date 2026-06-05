@@ -1,8 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { useBrimSession } from "@/components/app/SessionContext";
-import { inviteTeamMember, listTeamMembers, TeamMember } from "@/lib/brimApi";
+import {
+  CustodyMode,
+  deleteCurrentCompany,
+  inviteTeamMember,
+  listTeamMembers,
+  MemberRole,
+  removeTeamMember,
+  TeamMember,
+  updateCurrentCompany,
+  updateTeamMemberRole,
+} from "@/lib/brimApi";
 
 export default function TeamPage() {
   const { activeCompany, activeTenantId } = useBrimSession();
