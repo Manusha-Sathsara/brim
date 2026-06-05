@@ -388,22 +388,23 @@ export default function KeysPage() {
                   />
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-xs text-[#525252] dark:text-[#A1A1A6]">
-                <span>Loop limit:</span>
+
+              <label className="flex items-center gap-2 text-xs text-[#525252] dark:text-[#A1A1A6]">
                 <input
-                  type="number"
-                  min="2"
-                  value={loopMax}
-                  onChange={(e) => setLoopMax(e.target.value)}
-                  className="w-14 rounded border border-black/10 bg-[#FAFAFA] px-2 py-0.5 font-mono-tabular text-xs dark:border-white/10 dark:bg-[#141415]"
+                  type="checkbox"
+                  checked={semanticCache}
+                  onChange={(e) => setSemanticCache(e.target.checked)}
+                  className="accent-[#10B981]"
                 />
-                <span>calls / 20s</span>
-              </div>
+                Enable instant repeat-answer cache
+              </label>
+
               <button
                 type="submit"
                 disabled={busy || vaultKeys.length === 0}
-                className="h-9 w-full rounded-lg bg-[#10B981] text-xs font-medium text-[#0E0F11] hover:bg-[#10B981]/90 disabled:opacity-40"
+                className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#10B981] text-xs font-semibold text-[#0B0C0E] transition-all hover:bg-[#34D399] disabled:opacity-50"
               >
+                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Mint Virtual Key
               </button>
             </form>
@@ -411,10 +412,18 @@ export default function KeysPage() {
         </div>
 
         <div className="space-y-6 lg:col-span-7">
-          <BrimMeter virtualKeys={virtualKeys} events={events} summary={summary} onRevoke={handleRevoke} />
+          <BrimMeter
+            virtualKeys={virtualKeys}
+            events={events}
+            summary={summary}
+            onEdit={handleEditVk}
+            onRotate={handleRotateVk}
+            onRevoke={(vkId, nextRevoked) => void handleRevokeToggle(vkId, nextRevoked)}
+            onDelete={handleDeleteVk}
+          />
           <QuickstartCard
             virtualKey={rawVirtualKey}
-            custodyMode={activeCompany?.custody_mode ?? "ENVELOPE_VAULT"}
+            custodyMode={activeCompany?.custody_mode || "ENVELOPE_VAULT"}
             proxyBaseUrl={proxyBaseUrl}
           />
         </div>
