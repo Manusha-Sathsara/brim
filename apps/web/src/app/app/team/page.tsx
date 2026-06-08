@@ -16,11 +16,25 @@ import {
 } from "@/lib/brimApi";
 
 export default function TeamPage() {
-  const { activeCompany, activeTenantId } = useBrimSession();
+  const { activeCompany, activeTenantId, role: myRole, refresh } = useBrimSession();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("DEVELOPER");
+
+  const [companyName, setCompanyName] = useState("");
+  const [custodyMode, setCustodyMode] = useState<CustodyMode>("ENVELOPE_VAULT");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeCompany) {
+      setCompanyName(activeCompany.name);
+      setCustodyMode(activeCompany.custody_mode);
+      setConfirmDelete(false);
+    }
+  }, [activeCompany]);
 
   const loadMembers = useCallback(async () => {
     if (!activeTenantId) return;
@@ -35,18 +49,70 @@ export default function TeamPage() {
     void loadMembers();
   }, [loadMembers]);
 
+  const handleSaveCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setStatus(null);
+    try {
+      await updateCurrentCompany({ name: companyName.trim(), custody_mode: custodyMode });
+      await refresh();
+      setStatus("Company workspace settings saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update workspace.");
+    }
+  };
+
+  const handleDeleteCompany = async () => {
+    setError(null);
+    try {
+      await deleteCurrentCompany();
+      await refresh();
+      setConfirmDelete(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete workspace.");
+    }
+  };
+
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
     setError(null);
+    setStatus(null);
     try {
       await inviteTeamMember({ email: email.trim(), role });
       setEmail("");
       await loadMembers();
+      setStatus("Team member added.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to invite member");
     }
   };
+
+  const handleChangeRole = async (userId: string, nextRole: MemberRole) => {
+    setError(null);
+    setStatus(null);
+    try {
+      await updateTeamMemberRole(userId, nextRole);
+      await loadMembers();
+      setStatus("Member role updated.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update member role");
+    }
+  };
+
+  const handleRemoveMember = async (userId: string) => {
+    setError(null);
+    setStatus(null);
+    try {
+      await removeTeamMember(userId);
+      await loadMembers();
+      setStatus("Member removed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to remove member");
+    }
+  };
+
+  const canManage = myRole === "OWNER" || myRole === "ADMIN";
 
   return (
     <div className="space-y-6">
