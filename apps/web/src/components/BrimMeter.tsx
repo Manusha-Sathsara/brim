@@ -54,20 +54,20 @@ export function BrimMeter({
   return (
     <section
       data-testid="brim-meter-list"
-      className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]"
+      className="rounded-2xl border border-black/10 bg-white/90 p-5 backdrop-blur-sm transition-shadow hover:shadow-sm dark:border-white/10 dark:bg-[#16181D]/90"
     >
       <div className="flex items-center justify-between border-b border-black/10 pb-3 dark:border-white/10">
         <div>
-          <h2 className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">
+          <h2 className="text-sm font-semibold text-[#171717] dark:text-[#EDEDED]">
             {compact ? "Active Brim Meters" : "Brim Meter — Virtual Key Caps"}
           </h2>
           {!compact && (
             <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">
-              Atomic Redis Lua caps (amber at 80%, crimson hard stop at 100%)
+              Atomic budget limits (amber at 80%, crimson hard stop at 100%)
             </p>
           )}
         </div>
-        <span className="font-mono-tabular text-xs text-[#737373] dark:text-[#85858B]">
+        <span className="rounded-md bg-black/5 px-2 py-0.5 font-mono-tabular text-xs text-[#737373] dark:bg-white/5 dark:text-[#85858B]">
           {virtualKeys.length} {virtualKeys.length === 1 ? "key" : "keys"}
         </span>
       </div>
@@ -90,11 +90,14 @@ export function BrimMeter({
                 ? Math.min(100, Math.round((spentMicro / vk.daily_cap_microcents) * 100))
                 : 0;
 
-            const barColor = vk.is_revoked || pct >= 100
-              ? "bg-[#EF4444]"
-              : pct >= 80
-                ? "bg-[#F59E0B]"
-                : "bg-[#10B981]";
+            const barColor =
+              vk.is_revoked || pct >= 100
+                ? "bg-[#EF4444]"
+                : pct >= 80
+                  ? "bg-[#F59E0B]"
+                  : "bg-[#10B981]";
+
+            const isEditing = editingId === vk.id;
 
             return (
               <div key={vk.id} className="rounded-lg border border-black/10 bg-[#FAFAFA] p-3.5 dark:border-white/10 dark:bg-[#141415]">
