@@ -117,19 +117,44 @@ export default function TeamPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">Company &amp; Team</h1>
-        <p className="mt-0.5 text-xs text-[#525252] dark:text-[#A1A1A6]">
-          Manage organization custody settings and member permissions
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Company &amp; Team</h1>
+        <p className="mt-1 text-xs text-[#525252] dark:text-[#A1A1A6]">
+          Edit company settings, change key custody mode, invite members, update roles, or remove access
         </p>
       </div>
 
+      {status && (
+        <div className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-4 py-2.5 text-xs font-medium text-[#059669] dark:text-[#34D399]">
+          {status}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="rounded-xl border border-[#EF4444]/35 bg-[#EF4444]/10 px-4 py-2.5 text-xs text-[#EF4444]">
+          {error}
+        </div>
+      )}
+
       {activeCompany && (
-        <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B]">
-          <h2 className="text-sm font-medium">Organization Profile</h2>
-          <dl className="mt-3 grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
-            <div>
-              <dt className="text-[#737373] dark:text-[#85858B]">Company Name</dt>
-              <dd className="mt-1 font-medium">{activeCompany.name}</dd>
+        <section className="rounded-2xl border border-black/10 bg-white/90 p-5 backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/90">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Organization Settings</h2>
+            <span className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#85858B]">
+              slug: {activeCompany.slug}
+            </span>
+          </div>
+
+          <form onSubmit={handleSaveCompany} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-end">
+            <div className="sm:col-span-5">
+              <label htmlFor="org-name" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
+                Company Name
+              </label>
+              <input
+                id="org-name"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                disabled={!canManage}
+                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-xs outline-none focus:border-[#10B981] disabled:opacity-60 dark:border-white/10 dark:bg-[#0E1013]"
+              />
             </div>
             <div>
               <dt className="text-[#737373] dark:text-[#85858B]">Identifier</dt>
