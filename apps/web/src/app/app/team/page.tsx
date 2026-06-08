@@ -156,22 +156,49 @@ export default function TeamPage() {
                 className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-xs outline-none focus:border-[#10B981] disabled:opacity-60 dark:border-white/10 dark:bg-[#0E1013]"
               />
             </div>
-            <div>
-              <dt className="text-[#737373] dark:text-[#85858B]">Identifier</dt>
-              <dd className="mt-1 font-mono-tabular">{activeCompany.slug}</dd>
+
+            <div className="sm:col-span-4">
+              <label htmlFor="org-custody" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
+                Key Custody Mode
+              </label>
+              <select
+                id="org-custody"
+                value={custodyMode}
+                onChange={(e) => setCustodyMode(e.target.value as CustodyMode)}
+                disabled={!canManage}
+                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-2.5 font-mono-tabular text-xs outline-none focus:border-[#10B981] disabled:opacity-60 dark:border-white/10 dark:bg-[#0E1013]"
+              >
+                <option value="ENVELOPE_VAULT">Double-Locked Vault (ENVELOPE_VAULT)</option>
+                <option value="ZERO_CUSTODY">Zero Storage (ZERO_CUSTODY)</option>
+                <option value="BYOC_SELF_HOSTED">Self-Hosted Runner (BYOC_SELF_HOSTED)</option>
+              </select>
             </div>
-            <div>
-              <dt className="text-[#737373] dark:text-[#85858B]">Key Custody Mode</dt>
-              <dd className="mt-1 font-mono-tabular text-[#10B981]">{activeCompany.custody_mode}</dd>
+
+            <div className="flex items-center gap-2 sm:col-span-3">
+              <button
+                type="submit"
+                disabled={!canManage}
+                className="h-9 flex-1 rounded-lg bg-[#10B981] px-3 text-xs font-semibold text-[#0B0C0E] hover:bg-[#34D399] disabled:opacity-40"
+              >
+                Save Company
+              </button>
+              {myRole === "OWNER" && (
+                <button
+                  type="button"
+                  onClick={() => (confirmDelete ? void handleDeleteCompany() : setConfirmDelete(true))}
+                  className="h-9 rounded-lg border border-[#EF4444]/40 px-3 text-xs font-medium text-[#EF4444] hover:bg-[#EF4444]/10"
+                >
+                  {confirmDelete ? "Confirm?" : "Delete"}
+                </button>
+              )}
             </div>
-          </dl>
+          </form>
         </section>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B] lg:col-span-5">
-          <h2 className="text-sm font-medium">Invite Teammate</h2>
-          {error && <p className="mt-2 text-xs text-[#EF4444]">{error}</p>}
+        <section className="rounded-2xl border border-black/10 bg-white/90 p-5 backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/90 lg:col-span-5">
+          <h2 className="text-sm font-semibold">Invite Teammate</h2>
           <form onSubmit={handleInvite} className="mt-4 space-y-3">
             <div>
               <label htmlFor="invite-email" className="block text-[11px] font-medium text-[#525252] dark:text-[#A1A1A6]">
@@ -184,7 +211,7 @@ export default function TeamPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="finops@company.com"
-                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-xs dark:border-white/10 dark:bg-[#141415]"
+                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-xs outline-none focus:border-[#10B981] dark:border-white/10 dark:bg-[#0E1013]"
               />
             </div>
             <div>
@@ -195,7 +222,7 @@ export default function TeamPage() {
                 id="invite-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-2.5 text-xs dark:border-white/10 dark:bg-[#141415]"
+                className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-2.5 text-xs outline-none focus:border-[#10B981] dark:border-white/10 dark:bg-[#0E1013]"
               >
                 <option value="ADMIN">Admin</option>
                 <option value="FINOPS">FinOps</option>
@@ -205,22 +232,61 @@ export default function TeamPage() {
             </div>
             <button
               type="submit"
-              className="h-9 w-full rounded-lg bg-[#171717] text-xs font-medium text-white dark:bg-[#EDEDED] dark:text-[#0E0F11]"
+              disabled={!canManage}
+              className="h-9 w-full rounded-lg bg-[#171717] text-xs font-semibold text-white transition-colors hover:bg-black disabled:opacity-40 dark:bg-[#EDEDED] dark:text-[#0B0C0E] dark:hover:bg-white"
             >
               Add Member
             </button>
           </form>
         </section>
 
-        <section className="rounded-xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#19191B] lg:col-span-7">
-          <h2 className="text-sm font-medium">Team Members</h2>
+        <section className="rounded-2xl border border-black/10 bg-white/90 p-5 backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/90 lg:col-span-7">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Team Members</h2>
+            <span className="font-mono-tabular text-xs text-[#737373] dark:text-[#85858B]">{members.length} total</span>
+          </div>
           <div className="mt-3 divide-y divide-black/10 dark:divide-white/10">
             {members.map((m) => (
-              <div key={m.user_id} className="flex items-center justify-between py-2.5 text-xs">
-                <span className="font-mono-tabular">{m.email || m.user_id.slice(0, 8)}</span>
-                <span className="rounded border border-black/10 px-2 py-0.5 font-mono-tabular text-[11px] dark:border-white/10">
-                  {m.role}
-                </span>
+              <div key={m.user_id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[#171717] dark:text-white">
+                      {m.full_name || (m.status === "INVITED" ? "Invited Teammate" : m.email.split("@")[0])}
+                    </span>
+                    {m.status === "INVITED" && (
+                      <span className="rounded bg-[#F59E0B]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#F59E0B]">
+                        Pending Invite
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#85858B]">{m.email}</p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label={`Role for ${m.email}`}
+                    value={m.role}
+                    disabled={!canManage}
+                    onChange={(e) => void handleChangeRole(m.user_id, e.target.value as MemberRole)}
+                    className="h-8 rounded-lg border border-black/10 bg-[#FAFAFA] px-2 font-mono-tabular text-[11px] outline-none focus:border-[#10B981] disabled:opacity-60 dark:border-white/10 dark:bg-[#0E1013]"
+                  >
+                    {m.role === "OWNER" && <option value="OWNER">OWNER</option>}
+                    <option value="ADMIN">ADMIN</option>
+                    <option value="FINOPS">FINOPS</option>
+                    <option value="DEVELOPER">DEVELOPER</option>
+                    <option value="AUDITOR">AUDITOR</option>
+                  </select>
+                  {canManage && m.role !== "OWNER" && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${m.email}`}
+                      onClick={() => void handleRemoveMember(m.user_id)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/10 text-[#737373] transition-colors hover:border-[#EF4444] hover:text-[#EF4444] dark:border-white/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
