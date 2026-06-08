@@ -1,14 +1,56 @@
+"use client";
+
+import { useState } from "react";
+import { Pencil, RefreshCw, RotateCcw, ShieldOff, Trash2 } from "lucide-react";
+import { motion } from "motion/react";
 import { formatMicrocentsUsd, UsageEventItem, UsageSummaryRow, VirtualKeySummary } from "@/lib/brimApi";
 
 interface BrimMeterProps {
   virtualKeys: VirtualKeySummary[];
   events: UsageEventItem[];
   summary: UsageSummaryRow[];
-  onRevoke?: (vkId: string) => void;
+  onRevoke?: (vkId: string, nextRevoked?: boolean) => void;
+  onEdit?: (vkId: string, patch: { name: string; daily_cap_microcents: number; monthly_cap_microcents: number; loop_max_repeats: number }) => Promise<void>;
+  onRotate?: (vkId: string) => Promise<void>;
+  onDelete?: (vkId: string) => Promise<void>;
   compact?: boolean;
 }
 
-export function BrimMeter({ virtualKeys, events, summary, onRevoke, compact = false }: BrimMeterProps) {
+export function BrimMeter({
+  virtualKeys,
+  events,
+  summary,
+  onRevoke,
+  onEdit,
+  onRotate,
+  onDelete,
+  compact = false,
+}: BrimMeterProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDailyUsd, setEditDailyUsd] = useState("");
+  const [editMonthlyUsd, setEditMonthlyUsd] = useState("");
+  const [editLoopMax, setEditLoopMax] = useState("");
+
+  const startEdit = (vk: VirtualKeySummary) => {
+    setEditingId(vk.id);
+    setEditName(vk.name);
+    setEditDailyUsd(String((vk.daily_cap_microcents / 100_000_000).toFixed(0)));
+    setEditMonthlyUsd(String((vk.monthly_cap_microcents / 100_000_000).toFixed(0)));
+    setEditLoopMax(String(vk.loop_max_repeats));
+  };
+
+  const saveEdit = async (vkId: string) => {
+    if (!onEdit) return;
+    await onEdit(vkId, {
+      name: editName.trim(),
+      daily_cap_microcents: Math.round(Number(editDailyUsd || "50") * 100_000_000),
+      monthly_cap_microcents: Math.round(Number(editMonthlyUsd || "1000") * 100_000_000),
+      loop_max_repeats: Number(editLoopMax || "6"),
+    });
+    setEditingId(null);
+  };
+
   return (
     <section
       data-testid="brim-meter-list"
