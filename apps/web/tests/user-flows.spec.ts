@@ -1,18 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Brim Complete SaaS Flows (Landing, Auth, Onboarding, Dashboard & Mobile)", () => {
-  test("Landing 3D/Playground + Signup + Onboarding + Multi-Page Dashboard + RAG Investigation", async ({
+test.describe("Brim Complete SaaS Flows (Landing, Auth, Persistence, CRUD & Mobile)", () => {
+  test("Landing 3D/Circuit + Signup + Onboarding + New-Tab Session + CRUD + RAG Investigation", async ({
+    browser,
     page,
   }) => {
-    // 1. Public Landing Page (/)
+    // 1. Public Landing Page (/) + Interactive Circuit + Dark Footer + Legal link check
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Hard spending limits for production AI" })).toBeVisible();
 
-    // Verify Dark/Light Theme toggle switches html.class
     await page.getByRole("button", { name: /Switch to light theme/i }).click();
     await expect(page.locator("html")).not.toHaveClass(/dark/);
     await page.getByRole("button", { name: /Switch to dark theme/i }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
+
+    // Interactive Circuit Scenario Switcher
+    await page.getByRole("button", { name: "Runaway Loop" }).click();
+    await expect(page.getByText(/429 LOOP_DETECTED -> Upstream never hit/)).toBeVisible();
 
     // Interactive Edge Playground: simulate 7 calls -> trips 429 LOOP_DETECTED
     for (let i = 0; i < 7; i++) {
@@ -27,7 +31,7 @@ test.describe("Brim Complete SaaS Flows (Landing, Auth, Onboarding, Dashboard & 
 
     await page.getByLabel("Full Name").fill("Maya Patel");
     await page.getByLabel("Work Email").fill(email);
-    await page.getByLabel("Password").fill("correct-horse-battery");
+    await page.getByLabel(/Password/).fill("correct-horse-battery");
     await page.getByLabel("Company Name").fill("Acme Robotics");
     await page.getByRole("button", { name: "Create account" }).click();
 
@@ -46,20 +50,34 @@ test.describe("Brim Complete SaaS Flows (Landing, Auth, Onboarding, Dashboard & 
     await expect(quickstart).toContainText("brm_vk_");
     await page.getByRole("link", { name: /Open Overview Dashboard/i }).click();
 
-    // 4. Dashboard Overview (/app)
+    // 4. Dashboard Overview (/app) + Header User Name & Email
     await expect(page).toHaveURL(/\/app$/);
     await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByTestId("header-user-profile")).toContainText("Maya Patel");
+    await expect(page.getByTestId("header-user-profile")).toContainText(email);
     await expect(page.getByTestId("kpi-net-spend")).toBeVisible();
     await expect(page.getByTestId("brim-meter-list")).toContainText("support-bot-prod");
 
-    // 5. API Keys Page (/app/keys) - zero plaintext secret leak
+    // 5. New Tab Session Persistence: opening /login or / in same context stays signed in!
+    const tab2 = await page.context().newPage();
+    await tab2.goto("/login");
+    await expect(tab2).toHaveURL(/\/app/);
+    await tab2.goto("/");
+    await expect(tab2.getByRole("link", { name: /Open Console/i })).toBeVisible();
+    await tab2.close();
+
+    // 6. API Keys Page (/app/keys) - Edit Cap + Rotate Key without leaking Vault secret
     await page.getByRole("link", { name: "API Keys" }).click();
     await expect(page).toHaveURL(/\/app\/keys/);
     const vaultList = page.getByTestId("vault-keys-list");
     await expect(vaultList).toContainText("openai-primary");
     await expect(vaultList).not.toContainText("sk-live-secret-super-sensitive-9988");
 
-    // 6. Spike Assistant (/app/investigate) - Flow 4 RAG Citations
+    await page.getByRole("button", { name: "Edit support-bot-prod" }).click();
+    await page.getByRole("button", { name: "Save Changes" }).click();
+    await page.getByRole("button", { name: "Rotate support-bot-prod" }).click();
+
+    // 7. Spike Assistant (/app/investigate) - Flow 4 RAG Citations
     await page.getByRole("link", { name: "Spike Assistant" }).click();
     await expect(page).toHaveURL(/\/app\/investigate/);
     await page.getByLabel("Spike Source Ref").fill("PR #118");
@@ -76,15 +94,19 @@ test.describe("Brim Complete SaaS Flows (Landing, Auth, Onboarding, Dashboard & 
     await expect(page.getByTestId("rag-answer-card")).toContainText("PR #118");
     await expect(page.getByTestId("rag-citations")).toContainText("session_id=s_981");
 
-    // 7. Company & Team Page (/app/team)
+    // 8. Company & Team Page (/app/team) - Invite, Role Change & Remove
     await page.getByRole("link", { name: "Company & Team" }).click();
     await expect(page).toHaveURL(/\/app\/team/);
     await page.getByLabel("Work Email").fill("finops@acmerobotics.com");
     await page.getByRole("button", { name: "Add Member" }).click();
     await expect(page.getByText("finops@acmerobotics.com")).toBeVisible();
+    await page.getByLabel("Role for finops@acmerobotics.com").selectOption("ADMIN");
+    await page.getByRole("button", { name: "Remove finops@acmerobotics.com" }).click();
+    await expect(page.getByText("finops@acmerobotics.com")).toHaveCount(0);
+    void browser;
   });
 
-  test("Mobile viewport responsiveness (390x844) on Landing and 404", async ({ page }) => {
+  test("Mobile viewport (390x844), Custom 404, Status, Security, Docs & Legal pages", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Hard spending limits for production AI" })).toBeVisible();
@@ -94,7 +116,6 @@ test.describe("Brim Complete SaaS Flows (Landing, Auth, Onboarding, Dashboard & 
     await page.getByRole("button", { name: "Toggle menu" }).click();
     await expect(page.getByTestId("mobile-nav-drawer").getByRole("link", { name: "Log in" })).toBeVisible();
 
-    // Custom 404 + Backlog pages
     await page.goto("/missing-route-check");
     await expect(page.getByRole("heading", { name: "404 — Page not found" })).toBeVisible();
 
