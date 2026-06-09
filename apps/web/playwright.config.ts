@@ -9,7 +9,7 @@ export default defineConfig({
     timeout: 10_000,
   },
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: "http://127.0.0.1:13000",
     trace: "on-first-retry",
   },
   projects: [
@@ -30,8 +30,8 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
-      command: "npm run dev",
-      url: "http://127.0.0.1:3000",
+      command: "npx next dev -H 127.0.0.1 -p 13000",
+      url: "http://127.0.0.1:13000",
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       env: {
