@@ -100,33 +100,77 @@ export function BrimMeter({
             const isEditing = editingId === vk.id;
 
             return (
-              <div key={vk.id} className="rounded-lg border border-black/10 bg-[#FAFAFA] p-3.5 dark:border-white/10 dark:bg-[#141415]">
+              <div
+                key={vk.id}
+                className="rounded-xl border border-black/10 bg-[#FAFAFA] p-4 transition-colors hover:border-[#10B981]/30 dark:border-white/10 dark:bg-[#0E1013]"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-[#171717] dark:text-[#EDEDED]">{vk.name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-[#171717] dark:text-[#EDEDED]">{vk.name}</span>
                     {!compact && (
                       <code className="rounded bg-black/5 px-1.5 py-0.5 font-mono-tabular text-[11px] text-[#525252] dark:bg-white/10 dark:text-[#A1A1A6]">
                         {vk.key_prefix}…
                       </code>
                     )}
-                    {vk.is_revoked && (
-                      <span className="rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#EF4444]">
+                    {vk.is_revoked ? (
+                      <span className="rounded bg-[#EF4444]/15 px-2 py-0.5 text-[11px] font-medium text-[#EF4444]">
                         Revoked
+                      </span>
+                    ) : (
+                      <span className="rounded bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-medium text-[#10B981]">
+                        Active
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono-tabular text-xs text-[#171717] dark:text-[#EDEDED]">
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono-tabular text-xs font-medium text-[#171717] dark:text-[#EDEDED]">
                       {formatMicrocentsUsd(spentMicro)} / {formatMicrocentsUsd(vk.daily_cap_microcents)}
                     </span>
-                    {!compact && !vk.is_revoked && onRevoke && (
-                      <button
-                        type="button"
-                        onClick={() => onRevoke(vk.id)}
-                        className="rounded-md border border-black/10 px-2 py-1 text-xs text-[#525252] hover:border-[#EF4444] hover:text-[#EF4444] dark:border-white/10 dark:text-[#A1A1A6]"
-                      >
-                        Revoke
-                      </button>
+
+                    {!compact && (
+                      <div className="flex items-center gap-1">
+                        {onEdit && (
+                          <button
+                            type="button"
+                            aria-label={`Edit ${vk.name}`}
+                            onClick={() => (isEditing ? setEditingId(null) : startEdit(vk))}
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-black/10 px-2 text-[11px] text-[#525252] transition-colors hover:border-[#10B981] hover:text-[#10B981] dark:border-white/10 dark:text-[#A1A1A6]"
+                          >
+                            <Pencil className="h-3 w-3" /> Edit
+                          </button>
+                        )}
+                        {onRotate && (
+                          <button
+                            type="button"
+                            aria-label={`Rotate ${vk.name}`}
+                            onClick={() => void onRotate(vk.id)}
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-black/10 px-2 text-[11px] text-[#525252] transition-colors hover:border-[#06B6D4] hover:text-[#06B6D4] dark:border-white/10 dark:text-[#A1A1A6]"
+                          >
+                            <RefreshCw className="h-3 w-3" /> Rotate
+                          </button>
+                        )}
+                        {onRevoke && (
+                          <button
+                            type="button"
+                            onClick={() => onRevoke(vk.id, !vk.is_revoked)}
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-black/10 px-2 text-[11px] text-[#525252] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] dark:border-white/10 dark:text-[#A1A1A6]"
+                          >
+                            {vk.is_revoked ? <RotateCcw className="h-3 w-3" /> : <ShieldOff className="h-3 w-3" />}
+                            {vk.is_revoked ? "Reactivate" : "Revoke"}
+                          </button>
+                        )}
+                        {onDelete && (
+                          <button
+                            type="button"
+                            aria-label={`Delete ${vk.name}`}
+                            onClick={() => void onDelete(vk.id)}
+                            className="inline-flex h-7 items-center justify-center rounded-md border border-black/10 px-2 text-[11px] text-[#737373] transition-colors hover:border-[#EF4444] hover:text-[#EF4444] dark:border-white/10"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
