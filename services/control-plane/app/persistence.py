@@ -247,6 +247,16 @@ async def pg_upsert_tenant_and_owner(
             await session.execute(
                 text(
                     """
+                    INSERT INTO users (id, oidc_issuer, oidc_subject, email, full_name)
+                    VALUES (:uid, 'brim-principal', :uid_txt, :email, '')
+                    ON CONFLICT (id) DO NOTHING
+                    """
+                ),
+                {"uid": owner_id, "uid_txt": str(owner_id), "email": owner_email or f"{owner_id}@local"},
+            )
+            await session.execute(
+                text(
+                    """
                     INSERT INTO tenants (id, slug, name, custody_mode, payload_retention_enabled)
                     VALUES (:id, :slug, :name, :custody_mode, :payload_ret)
                     ON CONFLICT (id) DO UPDATE SET
