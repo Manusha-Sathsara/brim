@@ -237,7 +237,9 @@ async def pg_upsert_user(pg_session_factory: Any, user_rec: dict[str, Any]) -> l
     return claimed
 
 
-async def pg_upsert_tenant_and_owner(pg_session_factory: Any, tenant: dict[str, Any], owner_id: str) -> None:
+async def pg_upsert_tenant_and_owner(
+    pg_session_factory: Any, tenant: dict[str, Any], owner_id: str, owner_email: str = ""
+) -> None:
     if pg_session_factory is None:
         return
     async with pg_session_factory() as session:
