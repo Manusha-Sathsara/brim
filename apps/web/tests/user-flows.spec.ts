@@ -123,9 +123,19 @@ test.describe("Brim Complete SaaS Flows (Landing, Auth, Persistence, CRUD & Mobi
     await expect(page.getByRole("heading", { name: "System Status" })).toBeVisible();
 
     await page.goto("/security");
-    await expect(page.getByRole("heading", { name: "Security & Key Custody" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Keep complete ownership of your AI keys" })).toBeVisible();
 
     await page.goto("/docs");
-    await expect(page.getByRole("heading", { name: "Quickstart Documentation" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Connect Brim in two lines" })).toBeVisible();
+
+    for (const legal of [
+      { path: "/privacy", title: "Your prompts belong to you" },
+      { path: "/terms", title: "Clear rules for running Brim" },
+      { path: "/cookies", title: "Zero ad trackers. Strictly essential cookies only." },
+      { path: "/compliance", title: "Built for strict security teams from day one" },
+    ]) {
+      await page.goto(legal.path);
+      await expect(page.getByRole("heading", { name: legal.title })).toBeVisible();
+    }
   });
 });
