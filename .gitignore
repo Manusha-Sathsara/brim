@@ -17,3 +17,5 @@ dist/
 *.pem
 !infra/dev/*.example.pem
 *.egg-info/
+
+apps/web/tsconfig.tsbuildinfo
