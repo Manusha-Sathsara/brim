@@ -118,7 +118,15 @@ export default function DashboardOverviewPage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.16)" />
                 <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#737373" }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: "#737373" }} axisLine={false} tickLine={false} />
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#121417",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    borderRadius: "10px",
+                    color: "#EDEDED",
+                    fontSize: "12px",
+                  }}
+                />
                 <Area type="monotone" dataKey="spend" stroke="#737373" fill="rgba(115,115,115,0.12)" strokeWidth={1.8} />
                 <Area type="monotone" dataKey="saved" stroke="#10B981" fill="rgba(16,185,129,0.18)" strokeWidth={2} />
               </AreaChart>

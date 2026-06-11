@@ -121,7 +121,7 @@ async def create_tenant(
         slug=body.slug,
     )
     pg = getattr(request.app.state, "pg_session_factory", None)
-    await pg_upsert_tenant_and_owner(pg, record, str(principal.user_id))
+    await pg_upsert_tenant_and_owner(pg, record, str(principal.user_id), principal.email)
     save_idempotency(store, str(principal.user_id), "create_tenant", idempotency_key, req_hash, 201, record)
     return record
 
@@ -145,7 +145,7 @@ async def update_current_tenant(
         tenant["payload_retention_enabled"] = body.payload_retention_enabled
 
     pg = getattr(request.app.state, "pg_session_factory", None)
-    await pg_upsert_tenant_and_owner(pg, tenant, str(principal.user_id))
+    await pg_upsert_tenant_and_owner(pg, tenant, str(principal.user_id), principal.email)
     return {**tenant, "role": principal.role}
 
 
