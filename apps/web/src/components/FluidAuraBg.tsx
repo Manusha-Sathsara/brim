@@ -81,8 +81,8 @@ export function FluidAuraBg({ variant = "hero", className = "" }: FluidAuraBgPro
         {
           cx: smoothX * width,
           cy: smoothY * height,
-          r: Math.max(width, height) * 0.24,
-          c0: `rgba(52, 211, 153, ${0.16 * intensity})`,
+          r: Math.max(width, height) * 0.19,
+          c0: `rgba(52, 211, 153, ${0.075 * intensity})`,
           c1: `rgba(16, 185, 129, 0)`,
         },
       ];
