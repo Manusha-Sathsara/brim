@@ -19,10 +19,10 @@ function ScultaHousing({ onReady }: { onReady?: () => void }) {
         if (mat) {
           const isSeal = mat.name?.includes("seal");
           mesh.material = new THREE.MeshStandardMaterial({
-            color: isSeal ? "#181a20" : "#3a404a",
+            color: isSeal ? "#181a20" : "#3f4652",
             metalness: isSeal ? 0.65 : 0.92,
             roughness: isSeal ? 0.42 : 0.24,
-            envMapIntensity: 1.4,
+            envMapIntensity: 1.45,
           });
         }
       }
@@ -62,7 +62,7 @@ function LiquidChamber() {
     if (bubblesRef.current) {
       bubblesRef.current.children.forEach((child, idx) => {
         const s = bubbleSeeds[idx];
-        const cycle = ((t * s.speed + s.offset) % 1.0);
+        const cycle = (t * s.speed + s.offset) % 1.0;
         child.position.y = -0.85 + cycle * 1.05;
         const fadeScale = Math.sin(cycle * Math.PI);
         child.scale.setScalar(0.5 + fadeScale * 0.8);
@@ -72,7 +72,6 @@ function LiquidChamber() {
 
   return (
     <group>
-      {/* Thick borosilicate crystal containment wall */}
       <mesh position={[0, -0.06, 0]}>
         <cylinderGeometry args={[0.85, 0.85, 1.84, 64, 1, true]} />
         <meshPhysicalMaterial
@@ -89,7 +88,6 @@ function LiquidChamber() {
         />
       </mesh>
 
-      {/* Outer liquid emerald shell */}
       <mesh position={[0, -0.34, 0]}>
         <cylinderGeometry args={[0.78, 0.78, 1.2, 48]} />
         <meshPhysicalMaterial
