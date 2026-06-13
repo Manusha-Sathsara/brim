@@ -192,20 +192,19 @@ export function HeroVessel3D({ pointerX = 0, pointerY = 0 }: { pointerX?: number
       />
       <Canvas
         dpr={[1, 2]}
-        camera={{ position: [0, 0.35, 4.75], fov: 39 }}
+        camera={{ position: [0, 0.12, 5.85], fov: 38 }}
         gl={{ antialias: true, alpha: true }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.15;
+          gl.toneMappingExposure = 1.18;
           gl.domElement.addEventListener("webglcontextlost", () => setWebglError(true));
         }}
       >
-        <ambientLight intensity={0.45} />
+        <ambientLight intensity={0.5} />
         <directionalLight position={[4, 6, 5]} intensity={2.4} color="#f8fafc" />
         <directionalLight position={[-5, 2, -3]} intensity={1.2} color="#94a3b8" />
         <pointLight position={[0, -2.2, 2.5]} intensity={2.2} color="#10B981" />
 
-        {/* Zero-network procedural HDR studio reflections so gunmetal pops offline/Docker */}
         <Environment resolution={256}>
           <group rotation={[-Math.PI / 4, 0, 0]}>
             <Lightformer form="rect" intensity={2.8} color="#ffffff" scale={[6, 2, 1]} position={[3, 4, 3]} target={[0, 0, 0]} />
