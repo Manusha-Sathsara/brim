@@ -42,8 +42,8 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
                 transition={{ type: "spring", stiffness: 320, damping: 26 }}
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${
                   isOpen
-                    ? "border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981]"
-                    : "border-black/10 text-[#737373] dark:border-white/10 dark:text-[#85858B]"
+                    ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#059669] dark:text-[#34D399]"
+                    : "border-black/15 text-[#525252] dark:border-white/15 dark:text-[#A1A1A6]"
                 }`}
               >
                 <ChevronDown className="h-4 w-4" />
