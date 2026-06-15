@@ -298,7 +298,7 @@ export function LandingPage() {
                 </ParallaxTiltSurface>
               </div>
 
-              <div className="sm:absolute sm:right-0 sm:top-36 sm:w-72">
+              <div className="sm:absolute sm:-right-2 sm:top-44 sm:w-68">
                 <ParallaxTiltSurface
                   maxTilt={6}
                   glareColor="rgba(239, 68, 68, 0.14)"
