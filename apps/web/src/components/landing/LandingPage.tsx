@@ -203,7 +203,7 @@ export function LandingPage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
-            background: `radial-gradient(600px circle at ${pointer.x}% ${pointer.y}%, rgba(16, 185, 129, 0.16), transparent 62%)`,
+            background: `radial-gradient(460px circle at ${pointer.x}% ${pointer.y}%, rgba(16, 185, 129, 0.07), transparent 60%)`,
           }}
         />
 
@@ -271,10 +271,10 @@ export function LandingPage() {
               style={{ y: cardsY }}
               className="mt-4 grid grid-cols-1 gap-3 sm:mt-0 sm:block"
             >
-              <div className="sm:absolute sm:left-0 sm:top-5 sm:w-64">
+              <div className="sm:absolute sm:-left-2 sm:top-6 sm:w-64">
                 <ParallaxTiltSurface
-                  maxTilt={6}
-                  className="rounded-xl border border-white/15 bg-[#121417]/84 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
+                  maxTilt={5}
+                  className="rounded-xl border border-white/15 bg-[#121417]/86 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-1.5 font-medium text-[#EDEDED]">
