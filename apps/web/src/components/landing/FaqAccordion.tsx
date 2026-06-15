@@ -20,7 +20,7 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
           <div
             key={item.q}
             className={`group relative transition-colors duration-200 ${
-              isOpen ? "bg-[#10B981]/[0.04]" : "hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
+              isOpen ? "bg-[#10B981]/[0.05]" : "hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
             }`}
           >
             <div
@@ -34,7 +34,7 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
               onClick={() => setOpenIdx(isOpen ? null : idx)}
               className="flex w-full items-center justify-between gap-4 px-4 py-5 text-left"
             >
-              <span className="text-base font-semibold tracking-tight text-[#171717] transition-colors group-hover:text-[#10B981] dark:text-[#EDEDED]">
+              <span className="text-base font-semibold tracking-tight text-[#171717] transition-colors group-hover:text-[#059669] dark:text-[#EDEDED] dark:group-hover:text-[#34D399]">
                 {item.q}
               </span>
               <motion.span
