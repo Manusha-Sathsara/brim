@@ -64,8 +64,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <Link href="/" className="text-[#171717] transition-transform hover:scale-[1.02] dark:text-[#EDEDED]">
             <BrimLogo />
           </Link>
-          <span className="rounded-full bg-[#10B981]/15 px-2 py-0.5 font-mono-tabular text-[10px] font-semibold text-[#10B981]">
-            LIVE
+          <span className="rounded-md border border-black/10 bg-black/[0.04] px-2 py-0.5 font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-[#525252] dark:border-white/10 dark:bg-white/[0.06] dark:text-[#A1A1A6]">
+            Console
           </span>
         </div>
 
