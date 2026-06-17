@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "motion/react";
 import { ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { FluidAuraBg } from "@/components/FluidAuraBg";
