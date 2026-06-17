@@ -175,17 +175,17 @@ export default function DashboardOverviewPage() {
         <section className="rounded-2xl border border-black/10 bg-white/90 p-5 backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/90 lg:col-span-8">
           <div className="flex items-center justify-between border-b border-black/10 pb-3 dark:border-white/10">
             <div>
-              <h2 className="text-sm font-medium">Spend vs. Prevented Waste</h2>
-              <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">Daily USD metered vs. blocked spend</p>
+              <h2 className="text-sm font-semibold">Spend vs. Prevented Waste</h2>
+              <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">Daily USD metered vs. blocked runaway spend</p>
             </div>
             <div className="flex items-center gap-4 text-xs text-[#525252] dark:text-[#A1A1A6]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[#737373]" />
-                Spend
+                Actual Spend
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-                Prevented Waste
+                Money Saved
               </span>
             </div>
           </div>
