@@ -1,12 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import { indexRagContext, investigateSpike, RagInvestigationResult } from "@/lib/brimApi";
 
 interface SpikeInvestigatorProps {
   token?: string | null;
 }
+
+const SAMPLE_QUESTIONS = [
+  "Why did coding-agent trigger loop alerts after deploy sha:a81f2?",
+  "Which deployment increased retry traffic?",
+  "What happened on session_id=s_981?",
+];
 
 export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
   const [sourceRef, setSourceRef] = useState("PR #118");
@@ -16,6 +22,14 @@ export function SpikeInvestigator({ token }: SpikeInvestigatorProps) {
   const [result, setResult] = useState<RagInvestigationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const loadSampleIncident = () => {
+    setSourceRef("PR #118");
+    setIncidentContent(
+      "Deploy sha:a81f2 updated coding-agent retry_max from 2 to 50 on gpt-4o, causing session_id=s_981 to loop cleanly until Brim blocked call #7.",
+    );
+    setQuestion("Why did coding-agent trigger loop alerts after deploy sha:a81f2?");
+  };
 
   const handleIndex = async (e: React.FormEvent) => {
     e.preventDefault();
