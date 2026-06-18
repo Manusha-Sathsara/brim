@@ -134,6 +134,14 @@ export default function TeamPage() {
         </div>
       )}
 
+      <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-black/10 bg-white/75 p-3.5 text-[11px] backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/75 sm:grid-cols-5">
+        <div><strong className="text-[#10B981]">OWNER</strong><p className="text-[#525252] dark:text-[#A1A1A6]">Full control &amp; billing</p></div>
+        <div><strong className="text-[#171717] dark:text-white">ADMIN</strong><p className="text-[#525252] dark:text-[#A1A1A6]">Manage keys &amp; team</p></div>
+        <div><strong className="text-[#171717] dark:text-white">FINOPS</strong><p className="text-[#525252] dark:text-[#A1A1A6]">Edit caps &amp; pause keys</p></div>
+        <div><strong className="text-[#171717] dark:text-white">DEVELOPER</strong><p className="text-[#525252] dark:text-[#A1A1A6]">View keys &amp; logs</p></div>
+        <div><strong className="text-[#171717] dark:text-white">AUDITOR</strong><p className="text-[#525252] dark:text-[#A1A1A6]">Read-only audit view</p></div>
+      </div>
+
       {activeCompany && (
         <section className="rounded-2xl border border-black/10 bg-white/90 p-5 backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/90">
           <div className="flex flex-wrap items-center justify-between gap-2">
