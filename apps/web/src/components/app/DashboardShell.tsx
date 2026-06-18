@@ -64,8 +64,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <Link href="/" className="text-[#171717] transition-transform hover:scale-[1.02] dark:text-[#EDEDED]">
             <BrimLogo />
           </Link>
-          <span className="rounded-full bg-[#10B981]/15 px-2 py-0.5 font-mono-tabular text-[10px] font-semibold text-[#10B981]">
-            LIVE
+          <span className="rounded-md border border-black/10 bg-black/[0.04] px-2 py-0.5 font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-[#525252] dark:border-white/10 dark:bg-white/[0.06] dark:text-[#A1A1A6]">
+            Console
           </span>
         </div>
 
@@ -129,11 +129,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </nav>
       </div>
 
-      <div className="rounded-xl border border-black/8 bg-white/60 p-3 text-xs dark:border-white/10 dark:bg-[#16181D]/80">
-        <p className="font-medium text-[#171717] dark:text-white">{activeCompany?.name || "Personal Account"}</p>
-        <p className="mt-0.5 font-mono-tabular text-[11px] text-[#737373] dark:text-[#85858B]">
-          Role: {role || activeCompany?.role || "MEMBER"}
-        </p>
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-black/8 bg-white/60 p-3 text-xs dark:border-white/10 dark:bg-[#16181D]/80">
+        <p className="truncate font-medium text-[#171717] dark:text-white">{activeCompany?.name || "Personal Account"}</p>
+        <span className="shrink-0 rounded-md bg-[#10B981]/15 px-2 py-0.5 font-mono-tabular text-[10px] font-semibold text-[#059669] dark:text-[#34D399]">
+          {role || activeCompany?.role || "MEMBER"}
+        </span>
       </div>
     </div>
   );

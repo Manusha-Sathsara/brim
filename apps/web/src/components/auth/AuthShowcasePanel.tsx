@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "motion/react";
 import { ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { BrimLogo } from "@/components/BrimLogo";
 import { FluidAuraBg } from "@/components/FluidAuraBg";
 
 export function AuthShowcasePanel({ mode }: { mode: "login" | "signup" }) {
@@ -10,10 +12,15 @@ export function AuthShowcasePanel({ mode }: { mode: "login" | "signup" }) {
       <FluidAuraBg variant="auth" />
 
       <div className="relative z-10">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-3 py-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#34D399]">
-          <Sparkles className="h-3 w-3" />
-          Brim Spend Gateway
-        </span>
+        <Link href="/" className="mb-8 inline-block text-white transition-transform hover:scale-[1.02]">
+          <BrimLogo />
+        </Link>
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-3 py-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#34D399]">
+            <Sparkles className="h-3 w-3" />
+            Brim Spend Gateway
+          </span>
+        </div>
         <h2 className="mt-5 text-3xl font-bold tracking-tight text-white">
           {mode === "signup"
             ? "Stop runaway AI bills before they happen."

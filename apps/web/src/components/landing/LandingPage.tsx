@@ -203,7 +203,7 @@ export function LandingPage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
           style={{
-            background: `radial-gradient(600px circle at ${pointer.x}% ${pointer.y}%, rgba(16, 185, 129, 0.16), transparent 62%)`,
+            background: `radial-gradient(460px circle at ${pointer.x}% ${pointer.y}%, rgba(16, 185, 129, 0.07), transparent 60%)`,
           }}
         />
 
@@ -271,10 +271,10 @@ export function LandingPage() {
               style={{ y: cardsY }}
               className="mt-4 grid grid-cols-1 gap-3 sm:mt-0 sm:block"
             >
-              <div className="sm:absolute sm:left-0 sm:top-5 sm:w-64">
+              <div className="sm:absolute sm:-left-2 sm:top-6 sm:w-64">
                 <ParallaxTiltSurface
-                  maxTilt={6}
-                  className="rounded-xl border border-white/15 bg-[#121417]/84 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
+                  maxTilt={5}
+                  className="rounded-xl border border-white/15 bg-[#121417]/86 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-1.5 font-medium text-[#EDEDED]">
@@ -298,11 +298,11 @@ export function LandingPage() {
                 </ParallaxTiltSurface>
               </div>
 
-              <div className="sm:absolute sm:right-0 sm:top-36 sm:w-72">
+              <div className="sm:absolute sm:-right-2 sm:top-44 sm:w-68">
                 <ParallaxTiltSurface
-                  maxTilt={6}
+                  maxTilt={5}
                   glareColor="rgba(239, 68, 68, 0.14)"
-                  className="rounded-xl border border-white/15 bg-[#121417]/84 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
+                  className="rounded-xl border border-white/15 bg-[#121417]/86 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
                 >
                   <div className="flex items-center justify-between text-xs font-medium text-[#EDEDED]">
                     <span className="inline-flex items-center gap-1.5">
@@ -320,9 +320,9 @@ export function LandingPage() {
                 </ParallaxTiltSurface>
               </div>
 
-              <div className="sm:absolute sm:bottom-2 sm:left-6 sm:w-72">
+              <div className="sm:absolute sm:bottom-6 sm:left-4 sm:w-72">
                 <ParallaxTiltSurface
-                  maxTilt={5}
+                  maxTilt={4}
                   className="rounded-xl border border-white/15 bg-[#101215]/90 p-3.5 shadow-2xl backdrop-blur-md"
                 >
                   <div className="mb-1.5 flex items-center gap-1.5 font-mono-tabular text-[11px] text-[#85858B]">
@@ -340,10 +340,10 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Band 2: Polygonal Light Contrast Band — Word-by-Word Scroll Highlight + Interactive Playground */}
+      {/* Band 2: Interactive Playground + Word-by-Word Scroll Highlight */}
       <section
         id="playground"
-        className="poly-section-top-right -mt-10 bg-[#FAFAFA] pb-24 pt-24 text-[#171717] dark:bg-[#F5F5F7]"
+        className="poly-section-top-right -mt-10 bg-[#F4F4F5] pb-24 pt-24 text-[#171717] dark:bg-[#14161A] dark:text-[#EDEDED]"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mx-auto max-w-4xl pb-16">
@@ -354,20 +354,22 @@ export function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="poly-chamfer border border-black/10 bg-white p-6 shadow-sm lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-4">
+            <div className="poly-chamfer border border-black/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#191C22] lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-4 dark:border-white/10">
                 <div>
-                  <h2 className="text-lg font-bold text-[#171717]">Interactive Edge Playground</h2>
-                  <p className="text-xs text-[#525252]">Two lines of config, zero SDK lock-in</p>
+                  <h2 className="text-lg font-bold">Interactive Edge Playground</h2>
+                  <p className="text-xs text-[#525252] dark:text-[#A1A1A6]">Two lines of config, zero SDK lock-in</p>
                 </div>
-                <div className="flex rounded-lg border border-black/10 bg-[#F4F4F5] p-0.5 text-xs">
+                <div className="flex rounded-lg border border-black/10 bg-[#F4F4F5] p-0.5 text-xs dark:border-white/10 dark:bg-[#0D0F12]">
                   {(["Python", "TypeScript", "curl"] as CodeLang[]).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setLang(t)}
                       className={`rounded-md px-3 py-1 font-medium transition-all ${
-                        lang === t ? "bg-white text-[#171717] shadow-xs" : "text-[#525252] hover:text-[#171717]"
+                        lang === t
+                          ? "bg-white text-[#171717] shadow-xs dark:bg-[#232730] dark:text-white"
+                          : "text-[#525252] hover:text-[#171717] dark:text-[#A1A1A6] dark:hover:text-white"
                       }`}
                     >
                       {t}
@@ -375,44 +377,44 @@ export function LandingPage() {
                   ))}
                 </div>
               </div>
-              <pre className="mt-4 overflow-x-auto rounded-lg border border-black/10 bg-[#FAFAFA] p-4 font-mono-tabular text-xs leading-relaxed text-[#171717]">
+              <pre className="mt-4 overflow-x-auto rounded-lg border border-black/10 bg-[#FAFAFA] p-4 font-mono-tabular text-xs leading-relaxed text-[#171717] dark:border-white/10 dark:bg-[#0B0C0E] dark:text-[#EDEDED]">
                 <code>{PLAYGROUND_SNIPPETS[lang]}</code>
               </pre>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={runLoopSimulation}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#171717] px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-black active:scale-[0.98]"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#171717] px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-black active:scale-[0.98] dark:bg-[#10B981] dark:text-[#0B0C0E] dark:hover:bg-[#34D399]"
                 >
-                  <Play className="h-3.5 w-3.5 text-[#10B981]" />
+                  <Play className="h-3.5 w-3.5 text-[#10B981] dark:text-[#0B0C0E]" />
                   {simCount >= 7 ? "Reset loop simulator" : `Simulate agent retry (${simCount}/7)`}
                 </button>
-                <span className="font-mono-tabular text-xs text-[#525252]">
+                <span className="font-mono-tabular text-xs text-[#525252] dark:text-[#A1A1A6]">
                   {simCount >= 7 ? "Call #7 intercepted in 4 ms" : "Click to fire identical prompt retries"}
                 </span>
               </div>
             </div>
 
-            <div className="poly-chamfer flex flex-col justify-between border border-black/10 bg-white p-6 shadow-sm lg:col-span-5">
+            <div className="poly-chamfer flex flex-col justify-between border border-black/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#191C22] lg:col-span-5">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#525252]">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#525252] dark:text-[#A1A1A6]">
                     Simulated Edge Outcome
                   </span>
-                  <span className="font-mono-tabular text-xs text-[#059669]">11 ms check</span>
+                  <span className="font-mono-tabular text-xs text-[#059669] dark:text-[#34D399]">11 ms check</span>
                 </div>
 
-                <div className="mt-4 font-mono-tabular text-4xl font-bold text-[#171717]">
+                <div className="mt-4 font-mono-tabular text-4xl font-bold">
                   $<NumberFlow value={savedUsd} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
                 </div>
-                <p className="mt-1 text-xs text-[#525252]">Wasted AI bill stopped in this simulation</p>
+                <p className="mt-1 text-xs text-[#525252] dark:text-[#A1A1A6]">Wasted AI bill stopped in this simulation</p>
               </div>
 
               <div
                 className={`mt-6 rounded-lg border p-4 font-mono-tabular text-xs transition-colors ${
                   simCount >= 7
-                    ? "border-[#EF4444]/35 bg-[#EF4444]/5 text-[#B91C1C]"
-                    : "border-[#10B981]/35 bg-[#10B981]/5 text-[#047857]"
+                    ? "border-[#EF4444]/35 bg-[#EF4444]/10 text-[#B91C1C] dark:text-[#F87171]"
+                    : "border-[#10B981]/35 bg-[#10B981]/10 text-[#047857] dark:text-[#34D399]"
                 }`}
               >
                 {simCount === 0 && "IDLE — Ready to meter incoming AI requests"}
@@ -578,10 +580,10 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Band 6: Light FAQ Section with Smooth Accordion */}
+      {/* Band 6: Adaptive Dark/Light FAQ Section with High-Contrast Accordion */}
       <section
         id="faq"
-        className="poly-section-top-right -mt-10 bg-[#FAFAFA] pb-24 pt-24 text-[#171717]"
+        className="poly-section-top-right -mt-10 bg-[#FAFAFA] pb-24 pt-24 text-[#171717] dark:bg-[#121417] dark:text-[#EDEDED]"
       >
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
           <span className="font-mono-tabular text-xs font-semibold uppercase tracking-widest text-[#059669]">

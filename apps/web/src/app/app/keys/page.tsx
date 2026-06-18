@@ -182,8 +182,23 @@ export default function KeysPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">API Keys &amp; Guardrails</h1>
         <p className="mt-1 text-xs text-[#525252] dark:text-[#A1A1A6]">
-          Add upstream keys, mint revocable Virtual Keys, edit spending caps, rotate tokens, or cut access anytime
+          How it works: Seal your real OpenAI/Anthropic key once on the left, then mint safe app keys (brm_vk_…) with daily &amp; monthly spend limits on the right.
         </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-black/10 bg-white/75 p-4 text-xs backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/75 sm:grid-cols-3">
+        <div>
+          <span className="font-mono-tabular font-semibold text-[#10B981]">1. Real Provider Key</span>
+          <p className="mt-0.5 text-[#525252] dark:text-[#A1A1A6]">Your sk-... key stays encrypted and is never returned to client apps.</p>
+        </div>
+        <div>
+          <span className="font-mono-tabular font-semibold text-[#10B981]">2. Safe App Key (brm_vk_)</span>
+          <p className="mt-0.5 text-[#525252] dark:text-[#A1A1A6]">Use these in bots &amp; repos with hard dollar limits and loop detection.</p>
+        </div>
+        <div>
+          <span className="font-mono-tabular font-semibold text-[#10B981]">3. Instant Controls</span>
+          <p className="mt-0.5 text-[#525252] dark:text-[#A1A1A6]">Edit caps live, rotate leaked keys cleanly, or pause spend in one click.</p>
+        </div>
       </div>
 
       {activeCompany?.custody_mode === "ZERO_CUSTODY" && (

@@ -54,8 +54,8 @@ export default function SignupPage() {
 
       <div className="relative flex flex-col overflow-hidden lg:col-span-7">
         <FluidAuraBg variant="dashboard" className="opacity-70" />
-        <header className="relative z-10 flex w-full items-center justify-between px-6 py-5">
-          <Link href="/"><BrimLogo /></Link>
+        <header className="relative z-10 flex w-full items-center justify-between px-6 py-5 lg:justify-end">
+          <Link href="/" className="lg:hidden"><BrimLogo /></Link>
           <ThemeToggle />
         </header>
 
