@@ -53,13 +53,19 @@ export function TelemetryFeed({ events, onRefresh, title = "Usage & Guardrail St
                     <td className="py-2.5 pr-3 font-mono-tabular text-[#525252] dark:text-[#A1A1A6]">{ev.cache_status}</td>
                     <td className="py-2.5 pr-3">
                       <span
-                        className={`rounded px-1.5 py-0.5 font-mono-tabular text-[11px] ${
+                        className={`rounded px-2 py-0.5 font-mono-tabular text-[11px] font-medium ${
                           blocked
                             ? "bg-[#EF4444]/15 text-[#DC2626] dark:text-[#EF4444]"
-                            : "bg-[#10B981]/15 text-[#15803D] dark:text-[#10B981]"
+                            : "bg-[#10B981]/15 text-[#059669] dark:text-[#34D399]"
                         }`}
                       >
-                        {ev.guardrail_action}
+                        {ev.guardrail_action.includes("LOOP")
+                          ? "Blocked · Runaway Loop"
+                          : ev.guardrail_action.includes("BUDGET")
+                            ? "Blocked · Cap Reached"
+                            : ev.cache_status.includes("HIT")
+                              ? "Served Free (Cache)"
+                              : "Allowed"}
                       </span>
                     </td>
                     <td className="py-2.5 pr-3 text-right font-mono-tabular text-[#525252] dark:text-[#A1A1A6]">
