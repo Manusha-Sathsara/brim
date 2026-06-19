@@ -45,9 +45,9 @@ export function SiteNavbar() {
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-black/10 bg-[#FAFAFA]/85 backdrop-blur-md dark:border-white/10 dark:bg-[#0B0C0E]/85">
+    <header className="sticky top-0 z-40 border-b border-black/10 bg-[#FAFAFA]/88 text-[#171717] backdrop-blur-md dark:border-white/10 dark:bg-[#0B0C0E]/88 dark:text-[#EDEDED]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="group flex items-center gap-2 transition-transform duration-200 hover:scale-[1.02]">
+        <Link href="/" className="group flex items-center gap-2 text-[#171717] transition-transform duration-200 hover:scale-[1.02] dark:text-[#EDEDED]">
           <BrimLogo />
         </Link>
 
@@ -79,11 +79,8 @@ export function SiteNavbar() {
           {activeUser ? (
             <Link
               href="/app"
-              className="group inline-flex h-9 items-center gap-2 rounded-lg bg-[#10B981] px-3.5 text-sm font-medium text-[#0B0C0E] shadow-[0_0_20px_rgba(16,185,129,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#34D399]"
+              className="group inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#10B981] px-4 text-sm font-semibold text-[#0B0C0E] shadow-[0_0_20px_rgba(16,185,129,0.25)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#34D399]"
             >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0B0C0E]/20 text-[10px] font-bold">
-                {initials}
-              </span>
               <span>Open Console</span>
               <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
