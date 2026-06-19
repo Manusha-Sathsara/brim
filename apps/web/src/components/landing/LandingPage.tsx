@@ -25,6 +25,7 @@ import SpotlightCard from "@/components/SpotlightCard";
 import { AiProviderLogos } from "@/components/landing/AiProviderLogos";
 import { ArchitectureCircuit } from "@/components/landing/ArchitectureCircuit";
 import { FaqAccordion } from "@/components/landing/FaqAccordion";
+import { RotatingShuffleText } from "@/components/landing/RotatingShuffleText";
 import { ScrollReadingText } from "@/components/landing/ScrollReadingText";
 import { SecurityShowcase } from "@/components/landing/SecurityShowcase";
 
@@ -189,7 +190,7 @@ export function LandingPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0C0E] text-[#EDEDED]">
+    <div className="min-h-screen bg-[#FAFAFA] text-[#171717] dark:bg-[#0B0C0E] dark:text-[#EDEDED]">
       <SiteNavbar />
 
       {/* Band 1: Hero (Dark/Light aware) with Fluid Aura Glow, Sculta 3D Vessel, AI Logos & Parallax HUD Cards */}
@@ -213,9 +214,12 @@ export function LandingPage() {
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="text-4xl font-bold tracking-[-0.03em] text-current sm:text-6xl lg:text-[64px] lg:leading-[1.03]"
+              className="text-4xl font-bold tracking-[-0.03em] text-current sm:text-6xl lg:text-[64px] lg:leading-[1.06]"
             >
-              Hard spending limits for production AI
+              Hard spending limits for{" "}
+              <RotatingShuffleText
+                words={["production AI", "agent fleets", "LLM workflows", "AI startups", "production AI"]}
+              />
             </motion.h1>
 
             <motion.p
