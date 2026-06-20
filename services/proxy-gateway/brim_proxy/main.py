@@ -97,7 +97,8 @@ def _safe_json_or_passthrough(resp: httpx.Response, headers: dict[str, str]) -> 
     try:
         return JSONResponse(status_code=resp.status_code, content=resp.json(), headers=headers)
     except ValueError:
-        return Response(content=resp.content, status_code=resp.status_code, media_type=resp.headers.get("content-type", "text/plain"), headers=headers)
+        safe_headers = {**headers, "X-Content-Type-Options": "nosniff"}
+        return Response(content=resp.content, status_code=resp.status_code, media_type="text/plain", headers=safe_headers)
 
 
 async def _reconcile_safe(budget: BudgetManager | None, policy: PolicyRecord, decision: BudgetDecision | None, est: int, actual: int) -> int:
