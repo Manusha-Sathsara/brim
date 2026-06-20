@@ -48,6 +48,9 @@ def create_app(
         else (os.environ.get("DEV_AUTH_ENABLED", "false").lower() == "true")
     )
 
+    if env == "production" and dev_auth:
+        raise RuntimeError("DEV_AUTH_ENABLED cannot be true when APP_ENV=production")
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         engine = None
@@ -88,7 +91,14 @@ def create_app(
             if engine is not None:
                 await engine.dispose()
 
-    app = FastAPI(title="Brim Control Plane", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="Brim Control Plane",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None if env == "production" else "/docs",
+        redoc_url=None if env == "production" else "/redoc",
+        openapi_url=None if env == "production" else "/openapi.json",
+    )
     setup_telemetry(app, "control-plane")
     register_exception_handlers(app)
 
