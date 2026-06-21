@@ -9,6 +9,7 @@ export default function ProfilePage() {
   const { user, refresh, logoutAll } = useBrimSession();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [confirmPasswordForEmail, setConfirmPasswordForEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [status, setStatus] = useState<string | null>(null);
@@ -27,8 +28,14 @@ export default function ProfilePage() {
     setBusy(true);
     setStatus(null);
     setError(null);
+    const emailChanged = user && email.trim().toLowerCase() !== user.email.toLowerCase();
     try {
-      await updateProfile({ full_name: fullName.trim(), email: email.trim() });
+      await updateProfile({
+        full_name: fullName.trim(),
+        email: email.trim(),
+        current_password: emailChanged ? confirmPasswordForEmail : undefined,
+      });
+      setConfirmPasswordForEmail("");
       await refresh();
       setStatus("Profile details updated.");
     } catch (err) {
@@ -109,6 +116,21 @@ export default function ProfilePage() {
                 className="mt-1.5 h-10 w-full rounded-lg border border-black/10 bg-[#FAFAFA] px-3 text-sm outline-none focus:border-[#10B981] dark:border-white/10 dark:bg-[#0D0E11]"
               />
             </div>
+            {user && email.trim().toLowerCase() !== user.email.toLowerCase() && (
+              <div>
+                <label htmlFor="profile-confirm-pw" className="block text-xs font-medium text-[#F59E0B]">
+                  Confirm Current Password to Change Email
+                </label>
+                <input
+                  id="profile-confirm-pw"
+                  type="password"
+                  required
+                  value={confirmPasswordForEmail}
+                  onChange={(e) => setConfirmPasswordForEmail(e.target.value)}
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#F59E0B]/40 bg-[#FAFAFA] px-3 text-sm outline-none focus:border-[#10B981] dark:bg-[#0D0E11]"
+                />
+              </div>
+            )}
             <button
               type="submit"
               disabled={busy}
