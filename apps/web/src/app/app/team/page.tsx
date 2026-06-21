@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useBrimSession } from "@/components/app/SessionContext";
 import {
+  acceptTeamInvite,
   CustodyMode,
   deleteCurrentCompany,
   inviteTeamMember,
+  listMyInvites,
   listTeamMembers,
   MemberRole,
   removeTeamMember,
@@ -18,6 +20,7 @@ import {
 export default function TeamPage() {
   const { activeCompany, activeTenantId, role: myRole, refresh } = useBrimSession();
   const [members, setMembers] = useState<TeamMember[]>([]);
+  const [myInvites, setMyInvites] = useState<Array<{ tenant_id: string; company_name: string; role: string }>>([]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("DEVELOPER");
 
@@ -37,13 +40,29 @@ export default function TeamPage() {
   }, [activeCompany]);
 
   const loadMembers = useCallback(async () => {
-    if (!activeTenantId) return;
     try {
-      setMembers(await listTeamMembers());
+      const invs = await listMyInvites().catch(() => []);
+      setMyInvites(invs);
+      if (activeTenantId) {
+        setMembers(await listTeamMembers());
+      }
     } catch {
       // ignore
     }
   }, [activeTenantId]);
+
+  const handleAcceptInvite = async (tenantId: string) => {
+    setError(null);
+    setStatus(null);
+    try {
+      await acceptTeamInvite(tenantId);
+      await refresh();
+      await loadMembers();
+      setStatus("Joined invited company workspace.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not accept invitation.");
+    }
+  };
 
   useEffect(() => {
     void loadMembers();
@@ -141,6 +160,30 @@ export default function TeamPage() {
         <div><strong className="text-[#171717] dark:text-white">DEVELOPER</strong><p className="text-[#525252] dark:text-[#A1A1A6]">View keys &amp; logs</p></div>
         <div><strong className="text-[#171717] dark:text-white">AUDITOR</strong><p className="text-[#525252] dark:text-[#A1A1A6]">Read-only audit view</p></div>
       </div>
+
+      {myInvites.length > 0 && (
+        <section className="rounded-2xl border border-[#10B981]/35 bg-[#10B981]/10 p-4">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#059669] dark:text-[#34D399]">
+            Pending Workspace Invitations
+          </h2>
+          <div className="mt-2 space-y-2">
+            {myInvites.map((inv) => (
+              <div key={inv.tenant_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/80 px-4 py-2.5 text-xs dark:bg-[#0E1013]">
+                <span>
+                  Invited to <strong>{inv.company_name}</strong> as <code className="font-mono-tabular text-[#10B981]">{inv.role}</code>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleAcceptInvite(inv.tenant_id)}
+                  className="rounded-lg bg-[#10B981] px-3 py-1 font-semibold text-[#0B0C0E] hover:bg-[#34D399]"
+                >
+                  Accept Invitation
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {activeCompany && (
         <section className="rounded-2xl border border-black/10 bg-white/90 p-5 backdrop-blur-sm dark:border-white/10 dark:bg-[#16181D]/90">
