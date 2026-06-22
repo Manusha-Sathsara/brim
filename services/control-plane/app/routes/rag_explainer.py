@@ -2,7 +2,7 @@ from html import escape
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth.jwt_rbac import Principal, require_tenant_role
 from app.rag.citation_verifier import verify_citations
@@ -18,10 +18,34 @@ class IndexRagDocRequest(BaseModel):
     source_ref: str = Field(min_length=1, max_length=120)
     content: str = Field(min_length=5, max_length=8000)
 
+    @field_validator("source_ref")
+    @classmethod
+    def check_source_ref(cls, v: str) -> str:
+        c = v.strip()
+        if not c:
+            raise ValueError("Source ref cannot be blank.")
+        return c
+
+    @field_validator("content")
+    @classmethod
+    def check_content(cls, v: str) -> str:
+        c = v.strip()
+        if len(c) < 5:
+            raise ValueError("Incident content must contain at least 5 characters.")
+        return c
+
 
 class InvestigateRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     time_window_hours: int = Field(default=24, ge=1, le=720)
+
+    @field_validator("question")
+    @classmethod
+    def check_question(cls, v: str) -> str:
+        c = v.strip()
+        if len(c) < 3:
+            raise ValueError("Question must contain at least 3 characters.")
+        return c
 
 
 def build_isolated_prompt(question: str, chunks: list[dict[str, Any]]) -> str:
