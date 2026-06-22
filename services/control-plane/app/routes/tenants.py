@@ -4,7 +4,7 @@ from typing import Any, Literal
 import uuid
 
 from fastapi import APIRouter, Depends, Header, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth.jwt_rbac import Principal, require_role, require_tenant_role
 from app.persistence import (
@@ -19,6 +19,14 @@ from app.routes.idempotency import check_idempotency, hash_payload, save_idempot
 from brim_shared.errors import ProblemDetailError
 
 router = APIRouter(prefix="/api/v1/tenants", tags=["tenants"])
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _normalize_invite_email(v: str) -> str:
+    norm = v.strip().lower()
+    if len(norm) > 200 or not EMAIL_RE.match(norm):
+        raise ValueError("Enter a valid work email address.")
+    return norm
 
 
 class CreateTenantRequest(BaseModel):
@@ -26,16 +34,43 @@ class CreateTenantRequest(BaseModel):
     slug: str | None = Field(default=None, pattern=r"^[a-z0-9-]{3,48}$")
     custody_mode: Literal["ZERO_CUSTODY", "ENVELOPE_VAULT", "BYOC_SELF_HOSTED"] = "ENVELOPE_VAULT"
 
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str) -> str:
+        c = v.strip()
+        if len(c) < 2:
+            raise ValueError("Company name must be at least 2 characters.")
+        return c
+
 
 class UpdateTenantRequest(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=100)
     custody_mode: Literal["ZERO_CUSTODY", "ENVELOPE_VAULT", "BYOC_SELF_HOSTED"] | None = None
     payload_retention_enabled: bool | None = None
 
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        c = v.strip()
+        if len(c) < 2:
+            raise ValueError("Company name must be at least 2 characters.")
+        return c
+
 
 class InviteMemberRequest(BaseModel):
-    email: str
+    email: str = Field(min_length=5, max_length=200)
     role: Literal["OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR"]
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, v: str) -> str:
+        return _normalize_invite_email(v)
+
+
+class AcceptInviteRequest(BaseModel):
+    tenant_id: str
 
 
 class UpdateMemberRoleRequest(BaseModel):
@@ -138,7 +173,7 @@ async def update_current_tenant(
     if not tenant:
         raise ProblemDetailError(404, "NOT_FOUND", "Workspace not found", "Active company workspace missing.")
     if body.name is not None:
-        tenant["name"] = body.name.strip()
+        tenant["name"] = body.name
     if body.custody_mode is not None:
         tenant["custody_mode"] = body.custody_mode
     if body.payload_retention_enabled is not None:
@@ -213,26 +248,24 @@ async def add_tenant_member(
 ) -> dict[str, str]:
     if body.role == "OWNER" and principal.role != "OWNER":
         raise ProblemDetailError(403, "FORBIDDEN", "Owner role restricted", "Only workspace owners can assign the OWNER role.")
-    email_norm = body.email.strip().lower()
+    email_norm = body.email
     store = request.app.state.store
     tid = str(principal.tenant_id)
     pg = getattr(request.app.state, "pg_session_factory", None)
 
-    existing_uid = store.users_by_email.get(email_norm)
-    if existing_uid:
-        store.memberships[(tid, existing_uid)] = body.role
-        store.member_emails[existing_uid] = email_norm
-        await pg_upsert_membership(pg, tid, existing_uid, body.role)
-        return {
-            "user_id": existing_uid,
-            "tenant_id": tid,
-            "full_name": str((store.users_by_id.get(existing_uid) or {}).get("full_name", "")),
-            "email": email_norm,
-            "role": body.role,
-            "status": "ACTIVE",
-        }
+    # Check if already a member of THIS workspace only (never leak cross-tenant account existence or full_name).
+    already_uid = next(
+        (
+            uid
+            for (t, uid), _r in store.memberships.items()
+            if t == tid and store.member_emails.get(uid, (store.users_by_id.get(uid) or {}).get("email", "")).lower() == email_norm
+        ),
+        None,
+    )
+    if already_uid is not None:
+        raise ProblemDetailError(409, "ALREADY_MEMBER", "Already a team member", "Adjust their role in the member table below.")
 
-    # Pre-invite unregistered user cleanly; reconciled automatically when they register.
+    # Always issue a consent-based pending invite to prevent account enumeration & forced workspace joins.
     invite_role = "ADMIN" if body.role == "OWNER" else body.role
     store.pending_invites[(tid, email_norm)] = invite_role
     await pg_upsert_pending_invite(pg, tid, email_norm, invite_role, str(principal.user_id))
@@ -244,6 +277,46 @@ async def add_tenant_member(
         "role": invite_role,
         "status": "INVITED",
     }
+
+
+@router.get("/my-invites")
+async def list_my_pending_invites(
+    request: Request,
+    principal: Principal = Depends(require_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> list[dict[str, str]]:
+    store = request.app.state.store
+    u = store.users_by_id.get(str(principal.user_id)) or {}
+    my_email = (u.get("email") or principal.email).strip().lower()
+    return [
+        {
+            "tenant_id": tid,
+            "company_name": (store.tenants.get(tid) or {}).get("name", "Workspace"),
+            "role": role,
+        }
+        for (tid, em), role in store.pending_invites.items()
+        if em == my_email and tid in store.tenants
+    ]
+
+
+@router.post("/invites/accept")
+async def accept_pending_invite(
+    body: AcceptInviteRequest,
+    request: Request,
+    principal: Principal = Depends(require_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+) -> dict[str, str]:
+    store = request.app.state.store
+    uid = str(principal.user_id)
+    u = store.users_by_id.get(uid) or {}
+    my_email = (u.get("email") or principal.email).strip().lower()
+    role = store.pending_invites.pop((body.tenant_id, my_email), None)
+    if role is None:
+        raise ProblemDetailError(404, "INVITE_NOT_FOUND", "Invite not found", "No pending workspace invitation for your email.")
+    store.memberships[(body.tenant_id, uid)] = role
+    store.member_emails[uid] = my_email
+    pg = getattr(request.app.state, "pg_session_factory", None)
+    await pg_delete_pending_invite(pg, body.tenant_id, my_email)
+    await pg_upsert_membership(pg, body.tenant_id, uid, role)
+    return {"tenant_id": body.tenant_id, "user_id": uid, "role": role, "status": "ACTIVE"}
 
 
 def _count_owners(store: Any, tid: str) -> int:
@@ -266,7 +339,7 @@ async def update_member_role(
         if (tid, email_norm) not in store.pending_invites:
             raise ProblemDetailError(404, "NOT_FOUND", "Invite not found", "Pending invite missing.")
         if body.role == "OWNER":
-            raise ProblemDetailError(400, "INVALID_ROLE", "Pending invite cannot be OWNER", "Grant OWNER after user registers.")
+            raise ProblemDetailError(400, "INVALID_ROLE", "Pending invite cannot be OWNER", "Grant OWNER after user accepts.")
         store.pending_invites[(tid, email_norm)] = body.role
         await pg_upsert_pending_invite(pg, tid, email_norm, body.role, str(principal.user_id))
         return {"user_id": user_id, "full_name": "", "email": email_norm, "role": body.role, "status": "INVITED"}
