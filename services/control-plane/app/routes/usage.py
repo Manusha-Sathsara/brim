@@ -11,17 +11,17 @@ router = APIRouter(prefix="/api/v1", tags=["usage"])
 
 
 class ByocUsageEventIn(BaseModel):
-    id: str
-    virtual_key_id: str
-    provider: str = "openai"
-    model: str
-    cache_status: str = "MISS"
-    guardrail_action: str = "ALLOWED"
-    prompt_tokens: int = Field(ge=0)
-    completion_tokens: int = Field(ge=0)
-    cost_microcents: int = Field(ge=0)
-    saved_microcents: int = Field(default=0, ge=0)
-    gateway_overhead_ms: int = Field(default=0, ge=0)
+    id: str = Field(min_length=1, max_length=80)
+    virtual_key_id: str = Field(min_length=1, max_length=80)
+    provider: str = Field(default="openai", min_length=1, max_length=40)
+    model: str = Field(min_length=1, max_length=120)
+    cache_status: str = Field(default="MISS", min_length=1, max_length=40)
+    guardrail_action: str = Field(default="ALLOWED", min_length=1, max_length=40)
+    prompt_tokens: int = Field(ge=0, le=50_000_000)
+    completion_tokens: int = Field(ge=0, le=50_000_000)
+    cost_microcents: int = Field(ge=0, le=100_000_000_000_000)
+    saved_microcents: int = Field(default=0, ge=0, le=100_000_000_000_000)
+    gateway_overhead_ms: int = Field(default=0, ge=0, le=300_000)
     created_at_unix_ms: int | None = Field(default=None, ge=0, le=4_102_444_800_000)
 
 
