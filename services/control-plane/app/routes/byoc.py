@@ -10,7 +10,7 @@ router = APIRouter(prefix="/api/v1/byoc", tags=["byoc"])
 @router.get("/policy")
 async def get_byoc_policy_snapshot(
     request: Request,
-    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS", "DEVELOPER", "AUDITOR")),
+    principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN")),
 ) -> dict[str, Any]:
     tid = str(principal.tenant_id)
     vkeys = [
