@@ -196,8 +196,8 @@ async def hydrate_store_from_pg(pg_session_factory: Any, store: Any) -> None:
         return
 
 
-async def pg_upsert_user(pg_session_factory: Any, user_rec: dict[str, Any]) -> list[tuple[str, str]]:
-    """Persist user and claim any pre-existing pending team invites by normalized email."""
+async def pg_upsert_user(pg_session_factory: Any, user_rec: dict[str, Any], claim_invites: bool = False) -> list[tuple[str, str]]:
+    """Persist user profile without implicitly claiming invites unless explicitly requested."""
     if pg_session_factory is None:
         return []
     claimed: list[tuple[str, str]] = []
@@ -223,10 +223,11 @@ async def pg_upsert_user(pg_session_factory: Any, user_rec: dict[str, Any]) -> l
                     "pw_hash": user_rec["password_hash"],
                 },
             )
-            await session.execute(
-                text("SELECT claim_pending_invites(:email, :uid)"),
-                {"email": user_rec["email"], "uid": user_rec["id"]},
-            )
+            if claim_invites:
+                await session.execute(
+                    text("SELECT claim_pending_invites(:email, :uid)"),
+                    {"email": user_rec["email"], "uid": user_rec["id"]},
+                )
             rows = (
                 await session.execute(
                     text("SELECT tenant_id::text, role FROM get_user_companies(:uid)"),
