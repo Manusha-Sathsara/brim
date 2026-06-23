@@ -17,4 +17,5 @@ class InMemoryStore:
     virtual_keys: dict[str, dict[str, Any]] = field(default_factory=dict)
     revoked_jtis: dict[str, float] = field(default_factory=dict)
     user_revoked_before: dict[str, float] = field(default_factory=dict)
+    auth_rate_buckets: dict[str, list[float]] = field(default_factory=dict)
     idempotency: dict[tuple[str, str, str], tuple[str, int, Any]] = field(default_factory=dict)
