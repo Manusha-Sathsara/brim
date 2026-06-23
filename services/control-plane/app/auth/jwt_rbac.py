@@ -21,7 +21,7 @@ class Principal:
     role: str
     email: str
     jti: str = ""
-    iat: int = 0
+    iat: float = 0.0
     exp: int = 0
 
 
@@ -53,13 +53,13 @@ def issue_session_jwt(
         "email": email,
         "role": role,
         "tenant_id": str(tenant_id) if tenant_id else None,
-        "iat": int(now.timestamp()),
+        "iat": round(now.timestamp(), 6),
         "exp": int((now + timedelta(hours=8)).timestamp()),
     }
     return jwt.encode(payload, priv_pem, algorithm="RS256")
 
 
-def get_current_principal(
+async def get_current_principal(
     request: Request,
     authorization: str | None = Header(default=None),
 ) -> Principal:
@@ -79,7 +79,7 @@ def get_current_principal(
         tenant_id = uuid.UUID(claims["tenant_id"]) if claims.get("tenant_id") else None
         claim_role = claims["role"]
         jti = str(claims.get("jti", ""))
-        iat = int(claims.get("iat", 0))
+        iat = float(claims.get("iat", 0.0))
         exp = int(claims.get("exp", 0))
     except Exception as exc:
         raise ProblemDetailError(401, "UNAUTHORIZED", "Invalid token", "Token verification failed.") from exc
@@ -88,8 +88,17 @@ def get_current_principal(
     if jti and jti in store.revoked_jtis:
         raise ProblemDetailError(401, "SESSION_REVOKED", "Session logged out", "Please log in again.")
     revoked_before = store.user_revoked_before.get(str(user_id))
-    if revoked_before is not None and iat <= revoked_before:
+    if revoked_before is not None and iat < revoked_before:
         raise ProblemDetailError(401, "SESSION_REVOKED", "Session invalidated", "All sessions were signed out.")
+
+    # Multi-replica revocation lookup via shared Redis when available.
+    redis_client = getattr(request.app.state, "redis", None)
+    if redis_client is not None:
+        if jti and await redis_client.exists(f"brm:revoked_jti:{jti}"):
+            raise ProblemDetailError(401, "SESSION_REVOKED", "Session logged out", "Please log in again.")
+        shared_urev = await redis_client.get(f"brm:urev:{user_id}")
+        if shared_urev is not None and iat < float(shared_urev):
+            raise ProblemDetailError(401, "SESSION_REVOKED", "Session invalidated", "All sessions were signed out.")
 
     if tenant_id is not None:
         memberships = store.memberships
@@ -151,7 +160,7 @@ def build_dev_auth_router(_priv_pem: bytes | None = None) -> APIRouter:
             "email": body.email,
             "role": body.role,
             "tenant_id": body.tenant_id,
-            "iat": int(now.timestamp()),
+            "iat": round(now.timestamp(), 6),
             "exp": int((now + timedelta(hours=8)).timestamp()),
         }
         return {"access_token": jwt.encode(payload, priv, algorithm="RS256"), "token_type": "Bearer"}

@@ -85,6 +85,8 @@ export default function SignupPage() {
                 <input
                   id="signup-name"
                   required
+                  minLength={2}
+                  maxLength={120}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Maya Patel"
@@ -119,7 +121,7 @@ export default function SignupPage() {
               </div>
               <div>
                 <label htmlFor="signup-password" className="block text-xs font-medium text-[#525252] dark:text-[#A1A1A6]">
-                  Password (8+ characters)
+                  Password (8+ chars, mix letters &amp; numbers/symbols)
                 </label>
                 <div className="relative mt-1.5">
                   <input
@@ -127,9 +129,10 @@ export default function SignupPage() {
                     type={showPw ? "text" : "password"}
                     required
                     minLength={8}
+                    maxLength={128}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 8 characters"
+                    placeholder="e.g. BrimSafe#2026"
                     className="h-10 w-full rounded-lg border border-black/15 bg-[#FAFAFA] px-3 pr-10 text-sm outline-none transition-colors focus:border-[#10B981] dark:border-white/10 dark:bg-[#0B0C0E]"
                   />
                   <button

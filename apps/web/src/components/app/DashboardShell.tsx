@@ -139,7 +139,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="relative flex min-h-screen overflow-hidden bg-[#FAFAFA] text-[#171717] dark:bg-[#0D0E11] dark:text-[#EDEDED]">
+    <div className="relative flex min-h-screen overflow-x-clip bg-[#FAFAFA] text-[#171717] dark:bg-[#0D0E11] dark:text-[#EDEDED]">
       {/* Subtle cohesive ambient emerald backdrop across workspace */}
       <FluidAuraBg variant="dashboard" className="opacity-45 dark:opacity-65" />
 

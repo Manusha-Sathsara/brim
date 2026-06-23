@@ -220,7 +220,7 @@ export async function fetchMe(token?: string | null): Promise<AuthSessionPayload
 }
 
 export async function updateProfile(
-  payload: { full_name?: string; email?: string },
+  payload: { full_name?: string; email?: string; current_password?: string },
   token?: string | null,
 ): Promise<AuthSessionPayload> {
   const res = await apiFetch<AuthSessionPayload>(
@@ -230,6 +230,21 @@ export async function updateProfile(
   );
   broadcastSessionSync("PROFILE_UPDATE");
   return res;
+}
+
+export async function listMyInvites(
+  token?: string | null,
+): Promise<Array<{ tenant_id: string; company_name: string; role: string }>> {
+  return apiFetch<Array<{ tenant_id: string; company_name: string; role: string }>>(
+    "/api/v1/tenants/my-invites",
+    { method: "GET" },
+    token,
+  );
+}
+
+export async function acceptTeamInvite(tenantId: string, token?: string | null): Promise<void> {
+  await apiFetch("/api/v1/tenants/invites/accept", { method: "POST", body: JSON.stringify({ tenant_id: tenantId }) }, token);
+  broadcastSessionSync("COMPANIES_CHANGE");
 }
 
 export async function changePassword(

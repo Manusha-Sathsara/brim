@@ -5,7 +5,7 @@ from typing import Any, Literal
 import uuid
 
 from fastapi import APIRouter, Depends, Header, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth.jwt_rbac import Principal, require_tenant_role
 from app.persistence import pg_delete_virtual_key, pg_upsert_vault_key, pg_upsert_virtual_key
@@ -15,6 +15,14 @@ from app.vault.ssrf import validate_custom_base_url
 from brim_shared.errors import ProblemDetailError
 
 router = APIRouter(prefix="/api/v1", tags=["vault"])
+MAX_MICROCENTS_CAP = 100_000_000_000_000  # $1,000,000 upper guard within Postgres BIGINT
+
+
+def _strip_required(v: str, label: str) -> str:
+    c = v.strip()
+    if not c:
+        raise ValueError(f"{label} cannot be empty.")
+    return c
 
 
 class RouteTarget(BaseModel):
@@ -30,51 +38,87 @@ class RoutingPolicy(BaseModel):
     mode: Literal["balanced", "economy", "flagship"] = "balanced"
     primary: RouteTarget
     economy: RouteTarget | None = None
-    fallbacks: list[FallbackRouteTarget] = Field(default_factory=list)
+    fallbacks: list[FallbackRouteTarget] = Field(default_factory=list, max_length=5)
 
 
 class StoreVaultKeyRequest(BaseModel):
     provider: Literal["openai", "anthropic", "gemini", "groq", "azure_openai", "ollama", "mock"]
     label: str = Field(min_length=1, max_length=80)
-    api_key: str = Field(min_length=6)
-    custom_base_url: str | None = None
+    api_key: str = Field(min_length=6, max_length=4096)
+    custom_base_url: str | None = Field(default=None, max_length=512)
+
+    @field_validator("label")
+    @classmethod
+    def check_label(cls, v: str) -> str:
+        return _strip_required(v, "Label")
+
+    @field_validator("api_key")
+    @classmethod
+    def check_api_key(cls, v: str) -> str:
+        return _strip_required(v, "API Key")
 
 
 class UpdateVaultKeyRequest(BaseModel):
     label: str | None = Field(default=None, min_length=1, max_length=80)
-    api_key: str | None = Field(default=None, min_length=6)
-    custom_base_url: str | None = None
+    api_key: str | None = Field(default=None, min_length=6, max_length=4096)
+    custom_base_url: str | None = Field(default=None, max_length=512)
+
+    @field_validator("label")
+    @classmethod
+    def check_label(cls, v: str | None) -> str | None:
+        return _strip_required(v, "Label") if v is not None else None
 
 
 class CreateVirtualKeyRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    daily_cap_microcents: int = Field(ge=0)
-    monthly_cap_microcents: int = Field(ge=0)
-    rpm_limit: int = Field(default=600, ge=1)
-    tpm_limit: int = Field(default=250_000, ge=100)
-    loop_max_repeats: int = Field(default=6, ge=2)
-    loop_window_seconds: int = Field(default=20, ge=5)
+    daily_cap_microcents: int = Field(ge=0, le=MAX_MICROCENTS_CAP)
+    monthly_cap_microcents: int = Field(ge=0, le=MAX_MICROCENTS_CAP)
+    rpm_limit: int = Field(default=600, ge=1, le=100_000)
+    tpm_limit: int = Field(default=250_000, ge=100, le=50_000_000)
+    loop_max_repeats: int = Field(default=6, ge=2, le=1_000)
+    loop_window_seconds: int = Field(default=20, ge=5, le=3_600)
     semantic_cache_enabled: bool = True
-    cache_ttl_seconds: int = Field(default=86400, ge=60)
+    cache_ttl_seconds: int = Field(default=86400, ge=60, le=2_592_000)
     fail_open_recommended: bool = True
-    expires_at: str | None = None
+    expires_at: datetime | None = None
     routing_policy: RoutingPolicy
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str) -> str:
+        return _strip_required(v, "Key Name")
 
 
 class UpdateVirtualKeyRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
-    daily_cap_microcents: int | None = Field(default=None, ge=0)
-    monthly_cap_microcents: int | None = Field(default=None, ge=0)
-    rpm_limit: int | None = Field(default=None, ge=1)
-    tpm_limit: int | None = Field(default=None, ge=100)
-    loop_max_repeats: int | None = Field(default=None, ge=2)
-    loop_window_seconds: int | None = Field(default=None, ge=5)
+    daily_cap_microcents: int | None = Field(default=None, ge=0, le=MAX_MICROCENTS_CAP)
+    monthly_cap_microcents: int | None = Field(default=None, ge=0, le=MAX_MICROCENTS_CAP)
+    rpm_limit: int | None = Field(default=None, ge=1, le=100_000)
+    tpm_limit: int | None = Field(default=None, ge=100, le=50_000_000)
+    loop_max_repeats: int | None = Field(default=None, ge=2, le=1_000)
+    loop_window_seconds: int | None = Field(default=None, ge=5, le=3_600)
     semantic_cache_enabled: bool | None = None
-    cache_ttl_seconds: int | None = Field(default=None, ge=60)
+    cache_ttl_seconds: int | None = Field(default=None, ge=60, le=2_592_000)
     fail_open_recommended: bool | None = None
-    expires_at: str | None = None
+    expires_at: datetime | None = None
     is_revoked: bool | None = None
     routing_policy: RoutingPolicy | None = None
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str | None) -> str | None:
+        return _strip_required(v, "Key Name") if v is not None else None
+
+
+def _verify_routing_policy_vault_ownership(store: Any, tid: str, policy: RoutingPolicy) -> None:
+    targets = [policy.primary]
+    if policy.economy is not None:
+        targets.append(policy.economy)
+    targets.extend(policy.fallbacks)
+    for t in targets:
+        vkey = store.vault_keys.get(str(t.vault_key_id))
+        if not vkey or vkey["tenant_id"] != tid or not vkey["is_active"]:
+            raise ProblemDetailError(400, "INVALID_VAULT_KEY", "Invalid vault reference", "Referenced vault key does not exist in active workspace.")
 
 
 def _serialize_virtual_key(vk: dict[str, Any]) -> dict[str, Any]:
@@ -109,12 +153,7 @@ async def store_vault_key(
     tid = str(principal.tenant_id)
     tenant = store.tenants.get(tid)
     if not tenant or tenant["custody_mode"] != "ENVELOPE_VAULT":
-        raise ProblemDetailError(
-            403,
-            "CUSTODY_MODE_FORBIDDEN",
-            "Vault disabled",
-            "Vault storage requires ENVELOPE_VAULT custody mode.",
-        )
+        raise ProblemDetailError(403, "CUSTODY_MODE_FORBIDDEN", "Vault disabled", "Vault storage requires ENVELOPE_VAULT custody mode.")
 
     req_hash = hash_payload({**body.model_dump(exclude={"api_key"}), "api_key_sha256": hashlib.sha256(body.api_key.encode()).hexdigest()})
     cached = check_idempotency(store, tid, "store_vault_key", idempotency_key, req_hash)
@@ -199,8 +238,12 @@ async def update_vault_key(
     if not rec or rec["tenant_id"] != tid or not rec["is_active"]:
         raise ProblemDetailError(404, "NOT_FOUND", "Key not found", "Vault key missing.")
 
+    # H-1 security invariant: changing upstream URL requires re-entering the upstream API key to prevent secret exfiltration.
+    if body.custom_base_url is not None and body.custom_base_url != (rec.get("custom_base_url") or "") and not body.api_key:
+        raise ProblemDetailError(400, "REKEY_REQUIRED", "Re-enter API key", "Supply api_key when changing custom_base_url.")
+
     if body.label is not None:
-        rec["label"] = body.label.strip()
+        rec["label"] = body.label
     if body.custom_base_url is not None:
         rec["custom_base_url"] = (
             await validate_custom_base_url(body.custom_base_url, allow_local=request.app.state.app_env == "local")
@@ -216,7 +259,7 @@ async def update_vault_key(
             tenant_id=principal.tenant_id,  # type: ignore[arg-type]
             key_id=uuid.UUID(key_id),
             version=next_ver,
-            plaintext=body.api_key,
+            plaintext=body.api_key.strip(),
         )
         rec["masked_preview"] = wrapped.masked_preview
         rec["wrapped_dek"] = wrapped.wrapped_dek
@@ -272,6 +315,13 @@ async def create_virtual_key(
 ) -> dict[str, Any]:
     store = request.app.state.store
     tid = str(principal.tenant_id)
+    tenant = store.tenants.get(tid)
+    if tenant and tenant.get("custody_mode") == "ENVELOPE_VAULT":
+        _verify_routing_policy_vault_ownership(store, tid, body.routing_policy)
+
+    if body.daily_cap_microcents > body.monthly_cap_microcents:
+        raise ProblemDetailError(422, "INVALID_CAPS", "Invalid cap bounds", "Daily cap cannot exceed monthly cap.")
+
     req_hash = hash_payload(body.model_dump(mode="json"))
     cached = check_idempotency(store, tid, "create_virtual_key", idempotency_key, req_hash)
     if cached is not None:
@@ -297,7 +347,7 @@ async def create_virtual_key(
         "fail_open_recommended": body.fail_open_recommended,
         "routing_policy": body.routing_policy.model_dump(mode="json"),
         "is_revoked": False,
-        "expires_at": body.expires_at,
+        "expires_at": body.expires_at.isoformat() if body.expires_at else None,
         "rotated_at": None,
     }
     store.virtual_keys[vk_id] = record
@@ -314,9 +364,31 @@ async def update_virtual_key(
     request: Request,
     principal: Principal = Depends(require_tenant_role("OWNER", "ADMIN", "FINOPS")),
 ) -> dict[str, Any]:
-    rec = request.app.state.store.virtual_keys.get(vk_id)
-    if not rec or rec["tenant_id"] != str(principal.tenant_id):
+    store = request.app.state.store
+    rec = store.virtual_keys.get(vk_id)
+    tid = str(principal.tenant_id)
+    if not rec or rec["tenant_id"] != tid:
         raise ProblemDetailError(404, "NOT_FOUND", "Virtual key not found", "Virtual key missing.")
+
+    # H-4 guard: FINOPS may adjust spend caps or pause (is_revoked=True), not alter routing/rate limits or un-revoke.
+    if principal.role == "FINOPS":
+        disallowed = [
+            f
+            for f in ("name", "rpm_limit", "tpm_limit", "loop_max_repeats", "loop_window_seconds", "semantic_cache_enabled", "cache_ttl_seconds", "fail_open_recommended", "expires_at", "routing_policy")
+            if getattr(body, f) is not None
+        ]
+        if body.is_revoked is False or disallowed:
+            raise ProblemDetailError(403, "FORBIDDEN", "FinOps scope exceeded", "FinOps role can only update spending caps or pause keys.")
+
+    if body.routing_policy is not None:
+        tenant = store.tenants.get(tid)
+        if tenant and tenant.get("custody_mode") == "ENVELOPE_VAULT":
+            _verify_routing_policy_vault_ownership(store, tid, body.routing_policy)
+
+    new_daily = body.daily_cap_microcents if body.daily_cap_microcents is not None else rec["daily_cap_microcents"]
+    new_monthly = body.monthly_cap_microcents if body.monthly_cap_microcents is not None else rec["monthly_cap_microcents"]
+    if new_daily > new_monthly:
+        raise ProblemDetailError(422, "INVALID_CAPS", "Invalid cap bounds", "Daily cap cannot exceed monthly cap.")
 
     for field_name in (
         "name",
@@ -329,11 +401,12 @@ async def update_virtual_key(
         "semantic_cache_enabled",
         "cache_ttl_seconds",
         "fail_open_recommended",
-        "expires_at",
     ):
         val = getattr(body, field_name)
         if val is not None:
-            rec[field_name] = val.strip() if isinstance(val, str) and field_name == "name" else val
+            rec[field_name] = val
+    if body.expires_at is not None:
+        rec["expires_at"] = body.expires_at.isoformat()
     if body.routing_policy is not None:
         rec["routing_policy"] = body.routing_policy.model_dump(mode="json")
     if body.is_revoked is not None:

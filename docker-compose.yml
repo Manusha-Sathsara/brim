@@ -114,7 +114,7 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: local
-      DEV_AUTH_ENABLED: "true"
+      DEV_AUTH_ENABLED: "false"
       BRIM_KEK_PUBLIC_PATH: /keys/pub/kek_public.pem
       BRIM_DATABASE_URL: postgresql+asyncpg://brim_app:brim_app_password@postgres:5432/brim
       BRIM_REDIS_URL: redis://valkey:6379/0
