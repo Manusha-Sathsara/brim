@@ -106,7 +106,7 @@ async def test_control_plane_rbac_custody_idempotency_and_revocation() -> None:
         headers={"Authorization": f"Bearer {zc_tok}", "Idempotency-Key": str(uuid.uuid4())},
     ).status_code == 403
 
-    # Add AUDITOR member cleanly and obtain tenant-scoped tokens
+    # Add AUDITOR member cleanly, have AUDITOR explicitly accept consent invite, and obtain tenant-scoped tokens
     admin_t_tok = client.post(
         "/dev/token", json={"email": "cto@acme.io", "role": "ADMIN", "tenant_id": tenant_id}
     ).json()["access_token"]
@@ -115,6 +115,12 @@ async def test_control_plane_rbac_custody_idempotency_and_revocation() -> None:
         json={"email": "aud@acme.io", "role": "AUDITOR"},
         headers={"Authorization": f"Bearer {admin_t_tok}"},
     ).status_code == 201
+    auditor_unscoped = client.post("/dev/token", json={"email": "aud@acme.io", "role": "AUDITOR"}).json()["access_token"]
+    assert client.post(
+        "/api/v1/tenants/invites/accept",
+        json={"tenant_id": tenant_id},
+        headers={"Authorization": f"Bearer {auditor_unscoped}"},
+    ).status_code == 200
     auditor_t_tok = client.post(
         "/dev/token", json={"email": "aud@acme.io", "role": "AUDITOR", "tenant_id": tenant_id}
     ).json()["access_token"]
