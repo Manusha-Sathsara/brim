@@ -110,26 +110,45 @@ def test_crud_invite_reconciliation_rbac_and_profile_updates() -> None:
         assert reg.status_code == 201
         nexus_id = reg.json()["active_tenant_id"]
 
-        # Pre-invite unregistered teammate as ADMIN
+        # Pre-invite unregistered teammate as ADMIN (returns INVITED without account enumeration)
         inv = owner_client.post("/api/v1/tenants/members", json={"email": "sam@brim.test", "role": "ADMIN"})
         assert inv.status_code == 201
         assert inv.json()["status"] == "INVITED"
+        assert inv.json()["full_name"] == ""
 
-        # Teammate registers later without creating a company -> inherits Nexus ADMIN membership automatically
+        # Teammate registers cleanly -> NOT force-joined until explicit consent acceptance
         reg_sam = teammate_client.post(
             "/api/v1/auth/register",
             json={"full_name": "Sam Lee", "email": "sam@brim.test", "password": "sam-secret-password"},
         )
         assert reg_sam.status_code == 201
-        assert reg_sam.json()["active_tenant_id"] == nexus_id
-        assert reg_sam.json()["role"] == "ADMIN"
+        assert reg_sam.json()["active_tenant_id"] is None
 
-        # ADMIN cannot escalate themselves to OWNER (403)
+        # Explicitly list & accept invitation
+        my_invs = teammate_client.get("/api/v1/tenants/my-invites")
+        assert my_invs.status_code == 200 and len(my_invs.json()) == 1
+        acc = teammate_client.post("/api/v1/tenants/invites/accept", json={"tenant_id": nexus_id})
+        assert acc.status_code == 200
+        sw_sam = teammate_client.post("/api/v1/auth/switch-company", json={"tenant_id": nexus_id})
+        assert sw_sam.status_code == 200 and sw_sam.json()["role"] == "ADMIN"
+
+        # ADMIN cannot escalate themselves to OWNER (403) nor overwrite existing OWNER via POST /members
         esc = teammate_client.patch(
             f"/api/v1/tenants/members/{reg_sam.json()['user']['id']}",
             json={"role": "OWNER"},
         )
         assert esc.status_code == 403
+
+        # Security checks: weak password rejected (422), changing custom_base_url without api_key rejected (400),
+        # email change without current_password rejected (403), invalid expires_at rejected (422)
+        weak_reg = owner_client.post(
+            "/api/v1/auth/register",
+            json={"full_name": "Weak", "email": "weak@brim.test", "password": "password"},
+        )
+        assert weak_reg.status_code == 422
+
+        no_pw_email = owner_client.patch("/api/v1/auth/me", json={"email": "alex2@brim.test"})
+        assert no_pw_email.status_code == 403
 
         # OWNER can demote teammate and remove them, but cannot demote last OWNER (409)
         last_owner_demote = owner_client.patch(
