@@ -1,0 +1,107 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: brim-init-sa
+  namespace: brim
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: brim-kek-secret-writer
+  namespace: brim
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: brim-init-kek-binding
+  namespace: brim
+subjects:
+  - kind: ServiceAccount
+    name: brim-init-sa
+    namespace: brim
+roleRef:
+  kind: Role
+  name: brim-kek-secret-writer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: init-infra
+  namespace: brim
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app: init-infra
+        tier: workload
+    spec:
+      serviceAccountName: brim-init-sa
+      restartPolicy: OnFailure
+      containers:
+        - name: init-infra
+          image: brim-init-infra:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: BRIM_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: brim-secrets
+                  key: BRIM_ADMIN_DATABASE_URL
+          command:
+            - sh
+            - -c
+            - |
+              python -c "
+              import socket, time
+              for _ in range(60):
+                  try:
+                      with socket.create_connection(('postgres', 5432), timeout=2):
+                          break
+                  except OSError:
+                      time.sleep(2)
+              else:
+                  raise SystemExit('Postgres unreachable')
+              "
+              alembic upgrade head
+              python -c "
+              import base64, json, ssl, urllib.error, urllib.request
+              from pathlib import Path
+              from app.auth.jwt_rbac import generate_dev_jwks
+
+              token = Path('/var/run/secrets/kubernetes.io/serviceaccount/token').read_text().strip()
+              ctx = ssl.create_default_context(cafile='/var/run/secrets/kubernetes.io/serviceaccount/ca.crt')
+              base = 'https://kubernetes.default.svc/api/v1/namespaces/brim/secrets'
+
+              priv, pub = generate_dev_jwks()
+              for name, filename, raw in [
+                  ('brim-kek-public', 'kek_public.pem', pub),
+                  ('brim-kek-private', 'kek_private.pem', priv),
+              ]:
+                  payload = json.dumps({
+                      'apiVersion': 'v1',
+                      'kind': 'Secret',
+                      'metadata': {'name': name, 'namespace': 'brim'},
+                      'type': 'Opaque',
+                      'data': {filename: base64.b64encode(raw).decode('ascii')},
+                  }).encode('utf-8')
+                  req = urllib.request.Request(
+                      base,
+                      data=payload,
+                      headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
+                      method='POST',
+                  )
+                  try:
+                      with urllib.request.urlopen(req, context=ctx):
+                          print(f'Created secret {name}')
+                  except urllib.error.HTTPError as exc:
+                      if exc.code == 409:
+                          print(f'Secret {name} already exists')
+                      else:
+                          raise
+              "
