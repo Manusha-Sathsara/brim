@@ -17,3 +17,13 @@
 | **Key custody, STRIDE & OWASP LLM** | [key-custody-and-zero-trust.md](docs/security/key-custody-and-zero-trust.md) |
 | **Local Docker, chaos & free cloud ops** | [local-dev-and-cloud-runbook.md](docs/operations/local-dev-and-cloud-runbook.md) |
 | **Master plan & Phase 1–5 handoffs** | [2025-12-27-brim-master-plan.md](docs/superpowers/plans/2025-12-27-brim-master-plan.md) |
+
+
+## Quick Status & Phase Reports (Phases 1–8+)
+
+| Phase | Highlights | Report |
+| :--- | :--- | :--- |
+| **Phases 1–5** | Vault custody, Lua microcent caps, semantic cache, RAG explainer, gRPC workers, chaos suite & Bicep cloud | [Phase 1](docs/reports/phase-1-report.md) · [Phase 2](docs/reports/phase-2-report.md) · [Phase 3](docs/reports/phase-3-report.md) · [Phase 4](docs/reports/phase-4-report.md) · [Phase 5](docs/reports/phase-5-report.md) |
+| **Phases 6–7** | Multi-page dark/light UI, Sculta 3D containment vessel, BFF `HttpOnly` auth, session persistence & CRUD | [Phase 6](docs/reports/phase-6-report.md) · [Phase 7](docs/reports/phase-7-report.md) |
+| **Phase 8** | Pentest hardening, password/input constraints, consent-based invites, UI contrast & sticky sidebar | [Phase 8](docs/reports/phase-8-report.md) |
+| **Kubernetes (`infra/k8s/`)** | Local `kind` + Kustomize manifests (`StatefulSet`, `HPA`, `NetworkPolicy`, isolated KEK Secrets) | [Runbook](docs/operations/local-dev-and-cloud-runbook.md) |
