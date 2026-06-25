@@ -249,3 +249,17 @@ CREATE TRIGGER trg_audit_immutable BEFORE UPDATE OR DELETE ON audit_logs FOR EAC
 2. **`resolve_user_memberships(p_issuer TEXT, p_sub TEXT)`** (`SECURITY DEFINER`): Returns `(user_id, tenant_id, role)` during OIDC login.
 3. **`claim_outbox_batch(p_limit INT)`** (`SECURITY DEFINER`): Performs `SELECT ... FOR UPDATE SKIP LOCKED` across `outbox_events` and returns tenant-tagged rows so `worker-cron` immediately sets `SET LOCAL app.current_tenant = row.tenant_id` before executing each handler.
 4. **Tenant Onboarding (`create_tenant_with_owner(...)`):** Sets `SET LOCAL app.current_tenant = new_tenant_id` inside the creation transaction right after `INSERT INTO tenants` before inserting `tenant_memberships`.
+
+
+---
+
+## 3. Migrations `004_user_auth` & `005_crud_and_sessions` (Phase 6–8 Additions)
+
+Added first-class password authentication, persistent RS256 signing keys, cross-restart JWT revocations, key lifecycle metadata, and RLS-protected team invitations:
+
+- **`users` updates (`004_user_auth`):** Added `password_hash TEXT`, `full_name TEXT`, and unique normalized email index so SaaS users sign up directly alongside OIDC principals.
+- **`virtual_keys` updates (`005_crud_and_sessions`):** Added `expires_at TIMESTAMPTZ` and `rotated_at TIMESTAMPTZ`.
+- **`system_signing_keys`:** Persists `{ id ('active-session-jwt'), private_pem, public_pem, created_at }` in PostgreSQL so JWKS survives container restarts without invalidating active `brim_session` cookies.
+- **`revoked_jwts` & `user_revocations`:** Backs `POST /auth/logout` (`jti` UUID blocklist) and `POST /auth/logout-all` / password changes (`revoked_before` microsecond timestamp), synchronized with Valkey (`brm:revoked_jti:*`, `brm:urev:*`) across replicas.
+- **`pending_invites` (`FORCE RLS` enabled):** Tenant-isolated `(tenant_id, email, role, invited_by)` table storing pending invitations with explicit consent acceptance (`GET /api/v1/tenants/my-invites` -> `POST /api/v1/tenants/invites/accept`).
+- **`get_user_companies(p_user_id UUID)` (`SECURITY DEFINER`):** Resolves all workspaces a user belongs to safely under `FORCE RLS`.
