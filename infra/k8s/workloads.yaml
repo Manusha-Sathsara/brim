@@ -1,0 +1,371 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker-cron-headless
+  namespace: brim
+spec:
+  clusterIP: None
+  selector:
+    app: worker-cron
+  ports:
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+    - name: metrics
+      port: 9092
+      targetPort: 9092
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: worker-cron
+  namespace: brim
+spec:
+  serviceName: worker-cron-headless
+  replicas: 2
+  selector:
+    matchLabels:
+      app: worker-cron
+  template:
+    metadata:
+      labels:
+        app: worker-cron
+        tier: workload
+    spec:
+      initContainers:
+        - name: wait-db
+          image: brim-worker-cron-1:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: BRIM_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: brim-secrets
+                  key: BRIM_DATABASE_URL
+          command:
+            - python
+            - -c
+            - |
+              import asyncio, os, asyncpg
+              async def wait():
+                  dsn = os.environ['BRIM_DATABASE_URL'].replace('+asyncpg', '')
+                  for _ in range(60):
+                      try:
+                          conn = await asyncpg.connect(dsn)
+                          await conn.fetchval('SELECT 1 FROM cron_leases LIMIT 1')
+                          await conn.close()
+                          return
+                      except Exception:
+                          await asyncio.sleep(2)
+                  raise SystemExit('DB schema not ready')
+              asyncio.run(wait())
+      containers:
+        - name: worker-cron
+          image: brim-worker-cron-1:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "brim_worker.entrypoint"]
+          ports:
+            - containerPort: 9090
+            - containerPort: 9092
+          envFrom:
+            - configMapRef:
+                name: brim-config
+            - secretRef:
+                name: brim-secrets
+          env:
+            - name: BRIM_WORKER_INSTANCE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          readinessProbe:
+            httpGet:
+              path: /health/live
+              port: 9092
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 9092
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: control-plane
+  namespace: brim
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: control-plane
+  template:
+    metadata:
+      labels:
+        app: control-plane
+        tier: workload
+    spec:
+      containers:
+        - name: control-plane
+          image: brim-control-plane:latest
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+          ports:
+            - containerPort: 8001
+          envFrom:
+            - configMapRef:
+                name: brim-config
+            - secretRef:
+                name: brim-secrets
+          volumeMounts:
+            # Security invariant: control-plane ONLY receives the public wrapping key
+            - name: kek-pub
+              mountPath: /keys/pub
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health/live
+              port: 8001
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8001
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: kek-pub
+          secret:
+            secretName: brim-kek-public
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: control-plane
+  namespace: brim
+spec:
+  selector:
+    app: control-plane
+  ports:
+    - port: 8001
+      targetPort: 8001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proxy-gateway
+  namespace: brim
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: proxy-gateway
+  template:
+    metadata:
+      labels:
+        app: proxy-gateway
+        tier: workload
+    spec:
+      containers:
+        - name: proxy-gateway
+          image: brim-proxy-gateway-1:latest
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn", "brim_proxy.entrypoint:app", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          envFrom:
+            - configMapRef:
+                name: brim-config
+            - secretRef:
+                name: brim-secrets
+          volumeMounts:
+            - name: kek-pub
+              mountPath: /keys/pub
+              readOnly: true
+            - name: kek-priv
+              mountPath: /keys/priv
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: kek-pub
+          secret:
+            secretName: brim-kek-public
+        - name: kek-priv
+          secret:
+            secretName: brim-kek-private
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxy-gateway
+  namespace: brim
+spec:
+  selector:
+    app: proxy-gateway
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: proxy-gateway-hpa
+  namespace: brim
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: proxy-gateway
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: brim
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+        tier: edge
+    spec:
+      containers:
+        - name: web
+          image: brim-web:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: brim-config
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: brim
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 3000
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+  namespace: brim
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: traefik
+  template:
+    metadata:
+      labels:
+        app: traefik
+        tier: edge
+    spec:
+      containers:
+        - name: traefik
+          image: traefik:v3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+            - containerPort: 8080
+            - containerPort: 9091
+          volumeMounts:
+            - name: traefik-config
+              mountPath: /etc/traefik/traefik.yml
+              subPath: traefik.yml
+              readOnly: true
+            - name: traefik-config
+              mountPath: /etc/traefik/dynamic.yml
+              subPath: dynamic.yml
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 2
+            periodSeconds: 3
+      volumes:
+        - name: traefik-config
+          configMap:
+            name: traefik-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik
+  namespace: brim
+spec:
+  type: NodePort
+  selector:
+    app: traefik
+  ports:
+    - name: web
+      port: 80
+      targetPort: 80
+      nodePort: 30080
+    - name: dashboard
+      port: 8080
+      targetPort: 8080
+      nodePort: 30081
+    - name: grpc
+      port: 9091
+      targetPort: 9091
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: protect-data-stores
+  namespace: brim
+spec:
+  podSelector:
+    matchLabels:
+      tier: datastore
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              tier: workload
