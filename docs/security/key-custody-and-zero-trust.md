@@ -52,3 +52,24 @@ Brim never forces every customer into a single trust level. Tenants select their
 - **LLM02 (Sensitive Info Disclosure):** Outbound PII/API-key scrubber (`AWS_ACCESS_KEY`, `sk-...`, credit cards, emails) runs before prompts leave to upstream providers.
 - **LLM09 (Misinformation in RAG Explainer):** Brim's internal cost-spike RAG assistant attaches exact `event_id` / `pr_id` / `doc_chunk_id` citations and refuses (`INSUFFICIENT_TELEMETRY`) if billing logs don't back a claim.
 - **LLM10 (Unbounded Consumption):** Brim's core raison d'être—atomic microcent budget reservation, loop circuit breaking, and CI/CD PR cost gates.
+
+
+---
+
+## 5. Phase 6–8 Web Auth, Session Storage & BFF Trust Boundary
+
+Beyond upstream provider custody, Brim hardens user login, workspace membership, and API inputs:
+
+1. **HttpOnly BFF Session Architecture (`/api/brim/[...path]`):**
+   - Browser clients authenticate via `/api/v1/auth/register` or `/api/v1/auth/login`. The Next.js BFF proxies requests to `control-plane:8001`, stores the RS256 JWT in an **`HttpOnly`, `SameSite=Lax`** cookie (`brim_session`, with `Secure` enforced unconditionally in `APP_ENV=production`), and **strips `"access_token"`** from login/register/switch-company JSON responses so browser `localStorage` or JS never holds raw bearer tokens.
+   - BFF mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) verify same-origin `Origin` / `Referer` / `Sec-Fetch-Site` headers and cap payload sizes at `1 MB` (`1,048,576` bytes). Both Traefik (`edge-hygiene`) and `apps/web/next.config.ts` enforce `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
+2. **Persisted RS256 JWKS & Multi-Replica Revocation:**
+   - Signing keys persist in PostgreSQL (`system_signing_keys`) so container restarts keep active sessions valid.
+   - JWT `iat` uses microsecond precision (`round(ts, 6)`), eliminating same-second `logout-all` races. Active `jti` revocations and per-user `revoked_before` timestamps sync via Redis (`brm:revoked_jti:*`, `brm:urev:*`) and PostgreSQL (`revoked_jwts`, `user_revocations`).
+3. **Consent-Based Invitations & Account Takeover Prevention:**
+   - Password hashing (`scrypt`) is offloaded via `asyncio.to_thread` alongside Redis+memory sliding-window rate limiting on `/register`, `/login`, and `/change-password`.
+   - Changing an account email (`PATCH /api/v1/auth/me`) requires `current_password` and passes `claim_invites=False`. Inviting teammates (`POST /api/v1/tenants/members`) creates `INVITED` rows without disclosing existing accounts or forcibly adding users; recipients join explicitly via `POST /api/v1/tenants/invites/accept`.
+4. **Vault URL Rekey & Edge Lockdowns:**
+   - Modifying `custom_base_url` via `PATCH /api/v1/vault/keys/{id}` returns `REKEY_REQUIRED` unless `api_key` is re-submitted (stopping plaintext secret redirection).
+   - `FINOPS` edits on `PATCH /api/v1/virtual-keys/{id}` are limited strictly to caps (`monthly_cap_cents`, `daily_cap_cents`) and revocation (`is_revoked=True`).
+   - `/dev/token` is removed from Traefik edge routing, blocked (`403`) at the Next.js BFF, and rejected at `control-plane` startup if `DEV_AUTH_ENABLED=true` in `APP_ENV=production`.

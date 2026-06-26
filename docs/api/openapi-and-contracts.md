@@ -101,3 +101,28 @@ message Ack { bool ok = 1; }
 message CronTickRequest { string job_name = 1; bool force = 2; }
 message CronTickResponse { bool executed = 1; int64 fencing_token = 2; }
 ```
+
+
+---
+
+## 4. Phase 6–8 Auth, Tenant Consent & Full CRUD Endpoints
+
+### 4.1 User Auth, Sessions & Profile (`/api/v1/auth/*`, proxied via `/api/brim/*`)
+- `POST /api/v1/auth/register` — Creates user + initial workspace; enforces strong password (`>= 8` chars, `>= 2` character classes, no whitespace/common passwords) and rate limits per IP. Does **not** silently claim pending invites.
+- `POST /api/v1/auth/login` — Rate-limited login issuing RS256 `brim_session` cookie (Next.js BFF strips `"access_token"` from browser JSON).
+- `GET /api/v1/auth/me` / `PATCH /api/v1/auth/me` — Returns profile + companies + RBAC role; changing `email` requires `current_password` and never auto-claims workspace invites.
+- `POST /api/v1/auth/change-password` — Validates `current_password` + new strong password and stamps microsecond `user_revocations` across Redis & Postgres.
+- `POST /api/v1/auth/switch-company` — Issues fresh tenant-scoped RS256 JWT cookie (`member` verified).
+- `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all` — Sliding token refresh and Redis+Postgres `jti`/`urev` session invalidation.
+- `POST /dev/token` — Blocked at Traefik edge (`404`) and Next.js BFF (`403`); raises startup `RuntimeError` if enabled in `APP_ENV=production`.
+
+### 4.2 Workspaces & Consent-Based Team Invites (`/api/v1/tenants/*`)
+- `POST /api/v1/tenants` / `PATCH /api/v1/tenants/current` / `DELETE /api/v1/tenants/current` — Workspace creation, rename/custody updates, and deletion.
+- `GET /api/v1/tenants/members`, `PATCH /api/v1/tenants/members/{id}`, `DELETE /api/v1/tenants/members/{id}` — RBAC role management (`OWNER` protection & `409 LAST_OWNER`).
+- `POST /api/v1/tenants/members` — Creates pending `INVITED` entry without disclosing existing accounts or forcing membership.
+- `GET /api/v1/tenants/my-invites` & `POST /api/v1/tenants/invites/accept` — Lets the signed-in recipient inspect and explicitly accept workspace invitations.
+
+### 4.3 Extended Vault & Virtual Key CRUD (`/api/v1/vault/*`, `/api/v1/virtual-keys/*`)
+- `PATCH /api/v1/vault/keys/{id}` — Requires `REKEY_REQUIRED` (`api_key` re-submission) whenever `custom_base_url` is changed; validates SSRF & ownership.
+- `DELETE /api/v1/vault/keys/{id}` — Safely removes unused upstream keys (`409` if referenced by active routing policy).
+- `POST /api/v1/virtual-keys/{id}/rotate` & `DELETE /api/v1/virtual-keys/{id}` — Rotates secret prefix/hash cleanly (`24h` grace or immediate replacement) and permanently deletes revoked keys. `FINOPS` edits on `PATCH /api/v1/virtual-keys/{id}` are constrained to spending caps and `is_revoked=True`.
