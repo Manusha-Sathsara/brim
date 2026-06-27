@@ -15,11 +15,10 @@ export function RotatingShuffleText({
   className = "",
 }: RotatingShuffleTextProps) {
   const [index, setIndex] = useState(0);
-  const [display, setDisplay] = useState(words[0]);
+  const prefersReduced = useReducedMotion();
 
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
+    if (prefersReduced || words.length <= 1) return;
 
     const cycle = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % words.length);
