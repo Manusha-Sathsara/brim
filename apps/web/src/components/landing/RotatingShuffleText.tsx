@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 interface RotatingShuffleTextProps {
   words?: string[];
