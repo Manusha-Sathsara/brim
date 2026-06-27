@@ -10,8 +10,8 @@ interface RotatingShuffleTextProps {
 }
 
 export function RotatingShuffleText({
-  words = ["production AI", "agent fleets", "LLM workflows", "AI startups", "production AI"],
-  intervalMs = 3000,
+  words = ["production AI", "agent fleets", "LLM workflows", "AI startups"],
+  intervalMs = 2800,
   className = "",
 }: RotatingShuffleTextProps) {
   const [index, setIndex] = useState(0);
