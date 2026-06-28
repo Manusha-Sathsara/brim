@@ -57,13 +57,17 @@ export function AiProviderLogos() {
         <span className="text-xs font-semibold">Gemini</span>
       </div>
 
-      {/* Groq Official Mark */}
+      {/* Groq Official Mark (groq.com) */}
       <div
         aria-label="Groq"
         className="group inline-flex items-center gap-2 rounded-lg border border-black/10 bg-white/80 px-3 py-1.5 text-[#171717] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#10B981]/45 dark:border-white/10 dark:bg-white/[0.04] dark:text-[#EDEDED]"
       >
-        <svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" className="h-4 w-4 shrink-0 text-[#F55036]">
-          <path d="M12.036 2c-3.853-.035-7 3-7.036 6.781-.035 3.782 3.055 6.872 6.908 6.907h2.42v-2.566h-2.292c-2.407.028-4.38-1.866-4.408-4.23-.029-2.362 1.901-4.298 4.308-4.326h.1c2.407 0 4.358 1.915 4.365 4.278v6.305c0 2.342-1.944 4.25-4.323 4.279a4.375 4.375 0 01-3.033-1.252l-1.851 1.818A7 7 0 0012.029 22h.092c3.803-.056 6.858-3.083 6.879-6.816v-6.5C18.907 4.963 15.817 2 12.036 2z" />
+        <svg viewBox="0 0 33 33" fill="none" className="h-4 w-4 shrink-0 rounded-[4px]">
+          <rect x="0.5" y="0.5" width="32" height="32" rx="6" fill="#F43E01" />
+          <path
+            fill="#FFFFFF"
+            d="m18.445 4.406-9.468 13.74 7.341.665-1.69 9.578 9.469-13.74-7.342-.664 1.69-9.579Z"
+          />
         </svg>
         <span className="text-xs font-semibold">Groq</span>
       </div>

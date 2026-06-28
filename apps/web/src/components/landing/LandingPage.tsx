@@ -216,9 +216,10 @@ export function LandingPage() {
               transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
               className="text-4xl font-bold tracking-[-0.03em] text-current sm:text-6xl lg:text-[64px] lg:leading-[1.06]"
             >
-              Hard spending limits for{" "}
+              <span className="block">Hard spending limits for</span>
               <RotatingShuffleText
-                words={["production AI", "agent fleets", "LLM workflows", "AI startups", "production AI"]}
+                words={["production AI", "agent fleets", "LLM workflows", "AI startups"]}
+                className="mt-1"
               />
             </motion.h1>
 

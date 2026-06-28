@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 interface RotatingShuffleTextProps {
   words?: string[];
@@ -11,59 +10,48 @@ interface RotatingShuffleTextProps {
 }
 
 export function RotatingShuffleText({
-  words = ["production AI", "agent fleets", "LLM workflows", "AI startups", "production AI"],
-  intervalMs = 3000,
+  words = ["production AI", "agent fleets", "LLM workflows", "AI startups"],
+  intervalMs = 2800,
   className = "",
 }: RotatingShuffleTextProps) {
   const [index, setIndex] = useState(0);
-  const [display, setDisplay] = useState(words[0]);
+  const prefersReduced = useReducedMotion();
 
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
+    if (prefersReduced || words.length <= 1) return;
 
     const cycle = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % words.length);
     }, intervalMs);
     return () => window.clearInterval(cycle);
-  }, [words.length, intervalMs]);
+  }, [words.length, intervalMs, prefersReduced]);
 
-  useEffect(() => {
-    const target = words[index];
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      setDisplay(target);
-      return;
-    }
+  const current = words[index] ?? words[0];
 
-    let step = 0;
-    const totalSteps = target.length;
-    const timer = window.setInterval(() => {
-      step += 0.65;
-      const locked = Math.floor(step);
-      const next = target
-        .split("")
-        .map((ch, idx) => {
-          if (ch === " ") return " ";
-          if (idx < locked) return ch;
-          return GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
-        })
-        .join("");
-      setDisplay(next);
-      if (locked >= totalSteps) {
-        setDisplay(target);
-        window.clearInterval(timer);
-      }
-    }, 34);
-
-    return () => window.clearInterval(timer);
-  }, [index, words]);
+  if (prefersReduced) {
+    return (
+      <span
+        className={`block min-h-[1.15em] bg-gradient-to-r from-[#10B981] via-[#34D399] to-[#06B6D4] bg-clip-text text-transparent ${className}`}
+      >
+        {words[0]}
+      </span>
+    );
+  }
 
   return (
-    <span
-      className={`inline-block bg-gradient-to-r from-[#10B981] via-[#34D399] to-[#06B6D4] bg-clip-text text-transparent ${className}`}
-    >
-      {display}
+    <span className={`block overflow-hidden py-0.5 ${className}`}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={current}
+          initial={{ opacity: 0, y: 18, filter: "blur(6px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          exit={{ opacity: 0, y: -16, filter: "blur(6px)" }}
+          transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+          className="inline-block bg-gradient-to-r from-[#10B981] via-[#34D399] to-[#06B6D4] bg-clip-text text-transparent"
+        >
+          {current}
+        </motion.span>
+      </AnimatePresence>
     </span>
   );
 }
