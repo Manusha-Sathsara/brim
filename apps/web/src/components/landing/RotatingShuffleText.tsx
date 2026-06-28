@@ -24,7 +24,7 @@ export function RotatingShuffleText({
       setIndex((prev) => (prev + 1) % words.length);
     }, intervalMs);
     return () => window.clearInterval(cycle);
-  }, [words.length, intervalMs]);
+  }, [words.length, intervalMs, prefersReduced]);
 
   useEffect(() => {
     const target = words[index];
