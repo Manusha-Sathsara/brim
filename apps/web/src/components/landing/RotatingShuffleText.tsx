@@ -26,36 +26,17 @@ export function RotatingShuffleText({
     return () => window.clearInterval(cycle);
   }, [words.length, intervalMs, prefersReduced]);
 
-  useEffect(() => {
-    const target = words[index];
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      setDisplay(target);
-      return;
-    }
+  const current = words[index] ?? words[0];
 
-    let step = 0;
-    const totalSteps = target.length;
-    const timer = window.setInterval(() => {
-      step += 0.65;
-      const locked = Math.floor(step);
-      const next = target
-        .split("")
-        .map((ch, idx) => {
-          if (ch === " ") return " ";
-          if (idx < locked) return ch;
-          return GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
-        })
-        .join("");
-      setDisplay(next);
-      if (locked >= totalSteps) {
-        setDisplay(target);
-        window.clearInterval(timer);
-      }
-    }, 34);
-
-    return () => window.clearInterval(timer);
-  }, [index, words]);
+  if (prefersReduced) {
+    return (
+      <span
+        className={`block min-h-[1.15em] bg-gradient-to-r from-[#10B981] via-[#34D399] to-[#06B6D4] bg-clip-text text-transparent ${className}`}
+      >
+        {words[0]}
+      </span>
+    );
+  }
 
   return (
     <span
