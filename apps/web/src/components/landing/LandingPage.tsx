@@ -219,6 +219,9 @@ export function LandingPage() {
               <span className="block">Hard spending limits for</span>
               <RotatingShuffleText
                 words={["production AI", "agent fleets", "LLM workflows", "AI startups"]}
+                typingSpeedMs={68}
+                deletingSpeedMs={40}
+                pauseMs={1800}
                 className="mt-1"
               />
             </motion.h1>
